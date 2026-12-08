@@ -9,8 +9,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout source
+      - name: Checkout BikeRoute source
         uses: actions/checkout@v4
+        with:
+          path: bikeroute-source
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -18,16 +20,26 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Fetch pinned Open Headunit receiver source
+        run: |
+          git clone https://github.com/andreknieriem/open-headunit.git headunit-build
+          git -C headunit-build checkout 34708a4cfc5680f51b08b505bce543479460ed97
+
+      - name: Integrate BikeRoute into receiver application
+        run: bash bikeroute-source/tools/integrate-open-headunit.sh "$GITHUB_WORKSPACE/bikeroute-source" "$GITHUB_WORKSPACE/headunit-build"
+
       - name: Set up Gradle
         uses: gradle/gradle-build-action@v3
         with:
-          gradle-version: '8.2'
+          gradle-version: '8.14.4'
 
-      - name: Build debug APK
-        run: gradle assembleDebug
+      - name: Build integrated BikeRoute receiver APK
+        working-directory: headunit-build
+        run: gradle assembleGithubDebug
 
-      - name: Upload APK
+      - name: Upload integrated APK
         uses: actions/upload-artifact@v4
         with:
-          name: BikeRoute-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: BikeRoute-wireless-receiver-debug-apk
+          path: headunit-build/app/build/outputs/apk/github/debug/*.apk
+          if-no-files-found: error

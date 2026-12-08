@@ -412,6 +412,10 @@ public class MainActivity extends Activity {
             pair.setPadding(dp(6), dp(5), 0, 0);
             pair.setOnClickListener(v -> openBluetoothSettings());
             actions.addView(pair);
+            TextView androidAuto = text("CONNECT ANDROID AUTO", 9, blue, true);
+            androidAuto.setPadding(dp(10), dp(5), 0, 0);
+            androidAuto.setOnClickListener(v -> openAndroidAutoReceiver());
+            actions.addView(androidAuto);
             alerts.addView(actions);
             left.addView(alerts, new LinearLayout.LayoutParams(-1, dp(88)));
             addGap(left, 8);
@@ -688,6 +692,16 @@ public class MainActivity extends Activity {
                     : iqooName + " paired  •  Android Auto receiver pending");
         } catch (SecurityException denied) {
             phoneLinkStatusView.setText("Allow Bluetooth access in Android settings");
+        }
+    }
+
+    private void openAndroidAutoReceiver() {
+        try {
+            Intent receiver = new Intent();
+            receiver.setClassName(this, "com.andrerinas.openheadunit.main.MainActivity");
+            startActivity(receiver);
+        } catch (ActivityNotFoundException | SecurityException error) {
+            Toast.makeText(this, "Android Auto receiver is unavailable. Reopen BikeRoute after its receiver build is installed.", Toast.LENGTH_LONG).show();
         }
     }
 
