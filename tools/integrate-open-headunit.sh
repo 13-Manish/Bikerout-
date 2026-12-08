@@ -86,7 +86,13 @@ python3 - "$HEADUNIT_ROOT/app/build.gradle.kts" <<'PY'
 import sys
 p = sys.argv[1]
 s = open(p, encoding="utf-8").read()
-s = s.replace('applicationId = "com.andrerinas.headunitrevived"', 'applicationId = "com.emperorunknown.bikeroute"')
+old_id = 'applicationId = "com.andrerinas.headunitrevived"'
+new_id = 'applicationId = "com.emperorunknown.bikeroute"'
+if old_id not in s and new_id not in s:
+    raise SystemExit("Could not find the expected Open Headunit applicationId")
+s = s.replace(old_id, new_id)
+if new_id not in s:
+    raise SystemExit("BikeRoute applicationId was not applied")
 needle = '    implementation("org.bouncycastle:bcprov-jdk18on:1.79")'
 if needle not in s:
     raise SystemExit("Could not find Open Headunit dependency insertion point")
