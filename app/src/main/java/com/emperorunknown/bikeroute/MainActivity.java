@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
             navPanel.addView(map, new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
             root.addView(navPanel, new LinearLayout.LayoutParams(
-                    LinearLayout.MATCH_PARENT, LinearLayout.MATCH_PARENT));
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT));
             return root;
         }
 
