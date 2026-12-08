@@ -3,10 +3,12 @@ package com.emperorunknown.bikeroute;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
+import android.media.MediaMetadata;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.location.Location;
@@ -44,6 +46,10 @@ public class MainActivity extends Activity {
     private TextView clockView;
     private TextView dateView;
     private TextView speedView;
+    private TextView trackTitleView;
+    private TextView trackArtistView;
+    private MediaController activeMediaController;
+    private static final int MUSIC_REFRESH_MS = 3000;
     private boolean navigationOnly = false;
     private int rotationMode = 0;
     private LocationManager locationManager;
@@ -129,9 +135,12 @@ public class MainActivity extends Activity {
         super.onResume();
         if (mapView != null) mapView.onResume();
         startGps();
+        refreshMusic();
+        handler.postDelayed(musicRefresher, MUSIC_REFRESH_MS);
     }
 
     @Override protected void onPause() {
+        handler.removeCallbacks(musicRefresher);
         if (locationManager != null) locationManager.removeUpdates(gpsListener);
         if (mapView != null) mapView.onPause();
         super.onPause();
@@ -259,13 +268,7 @@ public class MainActivity extends Activity {
         addGap(left, 10);
         left.addView(text("RIDE  •  CONNECT  •  EXPLORE", 10, blue, true));
         addGap(left, 20);
-        left.addView(text("NOW PLAYING", 11, muted, true));
-        addGap(left, 7);
-        TextView musicIcon = text("♫", 42, blue, true);
-        musicIcon.setGravity(Gravity.CENTER);
-        left.addView(musicIcon, new LinearLayout.LayoutParams(-1, dp(58)));
-        left.addView(text("Music controls coming next", 14, Color.WHITE, true));
-        left.addView(text("Media from your connected phone", 10, muted, false));
+        left.addView(musicPanel(), new LinearLayout.LayoutParams(-1, dp(190)));
         addGap(left, 18);
         left.addView(text("PHONE & NOTIFICATIONS", 11, muted, true));
         addGap(left, 5);
@@ -297,6 +300,108 @@ public class MainActivity extends Activity {
         root.addView(left, lp);
         root.addView(right, new LinearLayout.LayoutParams(0, -1, 1.1f));
         return root;
+    }
+
+
+    private final Runnable musicRefresher = new Runnable() {
+        @Override public void run() {
+            refreshMusic();
+            if (!isFinishing()) handler.postDelayed(this, MUSIC_REFRESH_MS);
+        }
+    };
+
+    private View musicPanel() {
+        LinearLayout music = new LinearLayout(this);
+        music.setOrientation(LinearLayout.VERTICAL);
+        music.setPadding(dp(10), dp(9), dp(10), dp(9));
+        music.setBackgroundColor(Color.rgb(12, 39, 57));
+        music.addView(text("NOW PLAYING", 10, blue, true));
+        trackTitleView = text("No active music", 15, Color.WHITE, true);
+        trackArtistView = text("Allow notification access to connect", 10, muted, false);
+        trackTitleView.setMaxLines(1);
+        trackArtistView.setMaxLines(1);
+        music.addView(trackTitleView);
+        music.addView(trackArtistView);
+        LinearLayout controls = new LinearLayout(this);
+        controls.setGravity(Gravity.CENTER);
+        controls.addView(iconButton("⏮", "Previous track", v -> sendMediaCommand(0)), weightedButton());
+        controls.addView(iconButton("▶", "Play or pause", v -> sendMediaCommand(1)), weightedButton());
+        controls.addView(iconButton("⏭", "Next track", v -> sendMediaCommand(2)), weightedButton());
+        music.addView(controls, new LinearLayout.LayoutParams(-1, dp(48)));
+        TextView access = text("CONNECT MUSIC", 10, blue, true);
+        access.setGravity(Gravity.CENTER);
+        access.setPadding(0, dp(5), 0, 0);
+        access.setOnClickListener(v -> openNotificationAccess());
+        music.addView(access);
+        return music;
+    }
+
+    private void openNotificationAccess() {
+        try {
+            startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "Open Android Notification Access settings", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void refreshMusic() {
+        try {
+            MediaSessionManager manager = (MediaSessionManager) getSystemService(MEDIA_SESSION_SERVICE);
+            if (manager == null) return;
+            java.util.List<MediaController> sessions = manager.getActiveSessions(
+                    new ComponentName(this, MediaAccessService.class));
+            activeMediaController = null;
+            for (MediaController controller : sessions) {
+                PlaybackState state = controller.getPlaybackState();
+                if (state != null && state.getState() != PlaybackState.STATE_NONE
+                        && state.getState() != PlaybackState.STATE_STOPPED) {
+                    activeMediaController = controller;
+                    break;
+                }
+            }
+            if (activeMediaController == null && !sessions.isEmpty()) activeMediaController = sessions.get(0);
+            if (trackTitleView == null || trackArtistView == null) return;
+            if (activeMediaController == null) {
+                trackTitleView.setText("No active music");
+                trackArtistView.setText("Start music on your phone");
+                return;
+            }
+            MediaMetadata metadata = activeMediaController.getMetadata();
+            if (metadata != null) {
+                String title = metadata.getString(MediaMetadata.METADATA_KEY_TITLE);
+                String artist = metadata.getString(MediaMetadata.METADATA_KEY_ARTIST);
+                trackTitleView.setText(title == null || title.isEmpty() ? "Unknown track" : title);
+                trackArtistView.setText(artist == null || artist.isEmpty() ? "Music playing" : artist);
+            } else {
+                trackTitleView.setText("Music session connected");
+                trackArtistView.setText("Track details unavailable");
+            }
+        } catch (SecurityException denied) {
+            if (trackTitleView != null) {
+                trackTitleView.setText("Notification access needed");
+                trackArtistView.setText("Tap CONNECT MUSIC below");
+            }
+        }
+    }
+
+    private void sendMediaCommand(int command) {
+        if (activeMediaController == null) {
+            refreshMusic();
+        }
+        if (activeMediaController == null) {
+            openNotificationAccess();
+            Toast.makeText(this, "Enable BikeRoute notification access first", Toast.LENGTH_LONG).show();
+            return;
+        }
+        MediaController.TransportControls controls = activeMediaController.getTransportControls();
+        if (command == 0) controls.skipToPrevious();
+        else if (command == 2) controls.skipToNext();
+        else {
+            PlaybackState state = activeMediaController.getPlaybackState();
+            if (state != null && state.getState() == PlaybackState.STATE_PLAYING) controls.pause();
+            else controls.play();
+        }
+        handler.postDelayed(musicRefresher, 500);
     }
 
     private View mapContainer() {
