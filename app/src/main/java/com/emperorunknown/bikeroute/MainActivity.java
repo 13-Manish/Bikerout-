@@ -3,136 +3,177 @@ package com.emperorunknown.bikeroute;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
 public class MainActivity extends Activity {
-    private final int background = Color.rgb(13, 17, 23);
-    private final int panel = Color.rgb(25, 32, 42);
+    private final int background = Color.rgb(10, 14, 20);
+    private final int panel = Color.rgb(23, 30, 40);
     private final int blue = Color.rgb(0, 174, 255);
-    private final int muted = Color.rgb(155, 170, 188);
+    private final int muted = Color.rgb(145, 160, 178);
+    private final Handler handler = new Handler();
+    private TextView clockView;
+    private TextView dateView;
     private boolean navigationOnly = false;
 
-    @Override
-    public void onCreate(Bundle savedInstanceState) {
+    private final Runnable clockUpdater = new Runnable() {
+        @Override public void run() {
+            if (clockView != null) {
+                Date now = new Date();
+                clockView.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(now));
+                dateView.setText(new SimpleDateFormat("EEE, dd MMM", Locale.getDefault()).format(now).toUpperCase(Locale.getDefault()));
+                handler.postDelayed(this, 1000);
+            }
+        }
+    };
+
+    @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        SharedPreferences prefs = getSharedPreferences("bikeroute", MODE_PRIVATE);
+        navigationOnly = prefs.getBoolean("navigation_only", false);
         getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                         | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         showDashboard();
     }
 
+    @Override protected void onDestroy() {
+        handler.removeCallbacks(clockUpdater);
+        super.onDestroy();
+    }
+
+    private void setNavigationOnly(boolean value) {
+        navigationOnly = value;
+        getSharedPreferences("bikeroute", MODE_PRIVATE).edit()
+                .putBoolean("navigation_only", value).apply();
+        showDashboard();
+    }
+
     private void showDashboard() {
+        handler.removeCallbacks(clockUpdater);
         setContentView(buildDashboard());
+        clockUpdater.run();
     }
 
     private View buildDashboard() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.HORIZONTAL);
-        root.setPadding(dp(18), dp(14), dp(18), dp(14));
+        root.setPadding(dp(16), dp(12), dp(16), dp(12));
         root.setBackgroundColor(background);
 
         if (navigationOnly) {
             LinearLayout navPanel = panelColumn();
             LinearLayout toolbar = new LinearLayout(this);
-            toolbar.setOrientation(LinearLayout.HORIZONTAL);
             toolbar.setGravity(Gravity.CENTER_VERTICAL);
-
-            TextView title = text("BIKEROUTE  /  NAVIGATION", 18, Color.WHITE, true);
-            toolbar.addView(title, new LinearLayout.LayoutParams(0,
-                    LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-            toolbar.addView(actionButton("SPLIT SCREEN", new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    navigationOnly = false;
-                    showDashboard();
-                }
-            }), new LinearLayout.LayoutParams(dp(170), dp(48)));
+            TextView title = text("BIKEROUTE", 19, Color.WHITE, true);
+            toolbar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+            addClock(toolbar);
+            toolbar.addView(iconButton("▤", "Split screen", new View.OnClickListener() {
+                @Override public void onClick(View v) { setNavigationOnly(false); }
+            }), new LinearLayout.LayoutParams(dp(58), dp(54)));
             navPanel.addView(toolbar);
-            addGap(navPanel, 12);
-
-            TextView map = mapPlaceholder();
-            navPanel.addView(map, new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
-            root.addView(navPanel, new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT));
+            addGap(navPanel, 10);
+            navPanel.addView(mapPlaceholder(), new LinearLayout.LayoutParams(-1, 0, 1));
+            root.addView(navPanel, new LinearLayout.LayoutParams(-1, -1));
             return root;
         }
 
         LinearLayout left = panelColumn();
         LinearLayout right = panelColumn();
 
-        left.addView(text("BIKEROUTE", 20, Color.WHITE, true));
-        left.addView(text("RIDE • CONNECT • EXPLORE", 10, blue, true));
-        addGap(left, 26);
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView brand = text("BIKEROUTE", 20, Color.WHITE, true);
+        header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
+        addClock(header);
+        left.addView(header);
+        left.addView(text("RIDE  •  CONNECT  •  EXPLORE", 10, blue, true));
+        addGap(left, 20);
+
         left.addView(text("NOW PLAYING", 11, muted, true));
-        addGap(left, 8);
-        left.addView(text("♪", 48, blue, true));
-        left.addView(text("Your music will appear here", 15, Color.WHITE, true));
-        left.addView(text("Connect your phone to control playback", 11, muted, false));
-        addGap(left, 22);
+        addGap(left, 7);
+        TextView musicIcon = text("♫", 42, blue, true);
+        musicIcon.setGravity(Gravity.CENTER);
+        left.addView(musicIcon, new LinearLayout.LayoutParams(-1, dp(58)));
+        left.addView(text("Your music will appear here", 14, Color.WHITE, true));
+        left.addView(text("Connect your phone to control playback", 10, muted, false));
+        addGap(left, 18);
         left.addView(text("PHONE & NOTIFICATIONS", 11, muted, true));
-        left.addView(text("Waiting for phone connection", 13, Color.WHITE, false));
+        addGap(left, 5);
+        left.addView(text("Waiting for phone connection", 12, Color.WHITE, false));
+        left.addView(text("Calls and alerts will appear here", 10, muted, false));
+        View spacer = new View(this);
+        left.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1));
+        left.addView(text("DASHBOARD READY", 10, blue, true));
 
         LinearLayout navToolbar = new LinearLayout(this);
-        navToolbar.setOrientation(LinearLayout.HORIZONTAL);
         navToolbar.setGravity(Gravity.CENTER_VERTICAL);
         navToolbar.addView(text("NAVIGATION", 18, Color.WHITE, true),
-                new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        navToolbar.addView(actionButton("NAV ONLY", new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                navigationOnly = true;
-                showDashboard();
-            }
-        }), new LinearLayout.LayoutParams(dp(125), dp(44)));
+                new LinearLayout.LayoutParams(0, -2, 1));
+        navToolbar.addView(iconButton("⛶", "Navigation only", new View.OnClickListener() {
+            @Override public void onClick(View v) { setNavigationOnly(true); }
+        }), new LinearLayout.LayoutParams(dp(58), dp(48)));
         right.addView(navToolbar);
         addGap(right, 8);
-
-        right.addView(mapPlaceholder(), new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
-        addGap(right, 12);
+        right.addView(mapPlaceholder(), new LinearLayout.LayoutParams(-1, 0, 1));
+        addGap(right, 10);
 
         LinearLayout actions = new LinearLayout(this);
-        actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setGravity(Gravity.CENTER);
-        actions.addView(actionButton("MAPS", new View.OnClickListener() {
+        actions.addView(iconButton("⌖", "Maps", new View.OnClickListener() {
             @Override public void onClick(View v) { openMaps(); }
         }), weightedButton());
-        actions.addView(actionButton("PHONE", new View.OnClickListener() {
+        actions.addView(iconButton("☎", "Phone", new View.OnClickListener() {
             @Override public void onClick(View v) { openPhone(); }
         }), weightedButton());
-        actions.addView(actionButton("APPS", new View.OnClickListener() {
+        actions.addView(iconButton("▦", "Apps", new View.OnClickListener() {
             @Override public void onClick(View v) { openApps(); }
         }), weightedButton());
         right.addView(actions);
 
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.MATCH_PARENT, 0.9f);
-        lp.setMargins(0, 0, dp(12), 0);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 0.9f);
+        lp.setMargins(0, 0, dp(10), 0);
         root.addView(left, lp);
-        root.addView(right, new LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.MATCH_PARENT, 1.1f));
+        root.addView(right, new LinearLayout.LayoutParams(0, -1, 1.1f));
         return root;
     }
 
+    private void addClock(LinearLayout parent) {
+        LinearLayout clock = new LinearLayout(this);
+        clock.setOrientation(LinearLayout.VERTICAL);
+        clock.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        clockView = text("--:--", 21, Color.WHITE, true);
+        clockView.setGravity(Gravity.RIGHT);
+        dateView = text("--", 9, muted, true);
+        dateView.setGravity(Gravity.RIGHT);
+        clock.addView(clockView);
+        clock.addView(dateView);
+        parent.addView(clock, new LinearLayout.LayoutParams(-2, -2));
+    }
+
     private TextView mapPlaceholder() {
-        TextView map = text("Your route will appear here", 16, muted, true);
+        TextView map = text("⌖\n\nYour route will appear here\n\nOpen Maps to start navigation", 15, muted, true);
         map.setGravity(Gravity.CENTER);
-        map.setBackgroundColor(Color.rgb(18, 26, 36));
+        map.setBackgroundColor(Color.rgb(16, 24, 34));
         return map;
     }
 
     private LinearLayout panelColumn() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(18), dp(16), dp(18), dp(16));
+        box.setPadding(dp(16), dp(14), dp(16), dp(14));
         box.setBackgroundColor(panel);
         return box;
     }
@@ -146,26 +187,25 @@ public class MainActivity extends Activity {
         return view;
     }
 
-    private Button actionButton(String label, View.OnClickListener listener) {
-        Button button = new Button(this);
-        button.setText(label);
-        button.setTextColor(Color.WHITE);
-        button.setTextSize(12);
-        button.setAllCaps(true);
-        button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(blue));
+    private TextView iconButton(String symbol, String description, View.OnClickListener listener) {
+        TextView button = text(symbol, 25, Color.WHITE, true);
+        button.setGravity(Gravity.CENTER);
+        button.setBackgroundColor(Color.rgb(0, 105, 170));
+        button.setContentDescription(description);
+        button.setFocusable(true);
+        button.setClickable(true);
         button.setOnClickListener(listener);
         return button;
     }
 
     private LinearLayout.LayoutParams weightedButton() {
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(48), 1);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(52), 1);
         p.setMargins(dp(4), 0, dp(4), 0);
         return p;
     }
 
     private void addGap(LinearLayout box, int height) {
-        View gap = new View(this);
-        box.addView(gap, new LinearLayout.LayoutParams(1, dp(height)));
+        box.addView(new View(this), new LinearLayout.LayoutParams(1, dp(height)));
     }
 
     private int dp(int value) {
