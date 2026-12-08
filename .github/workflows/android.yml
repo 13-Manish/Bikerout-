@@ -28,6 +28,12 @@ jobs:
       - name: Integrate BikeRoute into receiver application
         run: bash bikeroute-source/tools/integrate-open-headunit.sh "$GITHUB_WORKSPACE/bikeroute-source" "$GITHUB_WORKSPACE/headunit-build"
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install receiver build SDK components
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865" "cmake;3.22.1"
+
       - name: Set up Gradle
         uses: gradle/gradle-build-action@v3
         with:
