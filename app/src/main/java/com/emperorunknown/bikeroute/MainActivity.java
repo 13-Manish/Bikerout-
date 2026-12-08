@@ -451,13 +451,13 @@ public class MainActivity extends Activity {
         }
         if (routeRequestPending) return;
         routeRequestPending = true;
-        activeDestinationQuery = destination;
         lastRerouteAttemptMillis = System.currentTimeMillis();
         if (navigationStatusView != null) navigationStatusView.setText("Finding destination and calculating motorcycle route…");
         NavigationService.calculate(destination, lastLocation.getLatitude(), lastLocation.getLongitude(),
                 new NavigationService.Callback() {
                     @Override public void onSuccess(NavigationService.Route route) {
                         routeRequestPending = false;
+                        activeDestinationQuery = destination;
                         activeRoute = route;
                         if (map != null) {
                             Style style = map.getStyle();
