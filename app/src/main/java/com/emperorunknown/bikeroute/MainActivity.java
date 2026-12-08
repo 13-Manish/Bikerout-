@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
     private TextView clockView;
     private TextView dateView;
     private TextView speedView;
+    private TextView navigationSpeedView;
     private TextView trackTitleView;
     private TextView trackArtistView;
     private ImageView trackArtworkView;
@@ -95,13 +96,13 @@ public class MainActivity extends Activity {
             updateRideStats(location);
             lastLocation = location;
             maybeReroute(location);
-            if (speedView != null) {
-                if (location.hasSpeed()) {
-                    speedView.setText(String.valueOf(Math.round(location.getSpeed() * 3.6f)));
-                } else {
-                    speedView.setText("--");
-                }
-            }
+            boolean usableSpeed = location.hasSpeed()
+                    && (!location.hasAccuracy() || location.getAccuracy() <= 50f)
+                    && !Float.isNaN(location.getSpeed()) && !Float.isInfinite(location.getSpeed())
+                    && location.getSpeed() >= 0f && location.getSpeed() <= 70f;
+            String speedLabel = usableSpeed ? Math.round(location.getSpeed() * 3.6f) + " km/h" : "-- km/h";
+            if (speedView != null) speedView.setText(usableSpeed ? String.valueOf(Math.round(location.getSpeed() * 3.6f)) : "--");
+            if (navigationSpeedView != null) navigationSpeedView.setText("GPS  " + speedLabel);
             if (map != null && !mapCameraInitialized) {
                 centerMapOn(location, 15.0);
                 mapCameraInitialized = true;
@@ -131,6 +132,7 @@ public class MainActivity extends Activity {
         SharedPreferences prefs = getSharedPreferences("bikeroute", MODE_PRIVATE);
         navigationOnly = prefs.getBoolean("navigation_only", false);
         rotationMode = prefs.getInt("rotation_mode", 0);
+        screenMode = Math.max(0, Math.min(2, prefs.getInt("screen_mode", 0)));
         applyRotation();
 
         getWindow().getDecorView().setSystemUiVisibility(
@@ -259,6 +261,13 @@ public class MainActivity extends Activity {
         else setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
     }
 
+    private void setScreenMode(int mode) {
+        screenMode = Math.max(0, Math.min(2, mode));
+        getSharedPreferences("bikeroute", MODE_PRIVATE).edit()
+                .putInt("screen_mode", screenMode).apply();
+        showDashboard();
+    }
+
     private void setNavigationOnly(boolean value) {
         navigationOnly = value;
         getSharedPreferences("bikeroute", MODE_PRIVATE).edit().putBoolean("navigation_only", value).apply();
@@ -341,8 +350,9 @@ public class MainActivity extends Activity {
             root.addView(navigationStatusView, new LinearLayout.LayoutParams(-1, dp(36)));
             FrameLayout mapFrame = new FrameLayout(this);
             mapFrame.addView(mapContainer(), new FrameLayout.LayoutParams(-1, -1));
-            TextView speedOverlay = text("GPS  " + (lastLocation == null ? "--" :
-                    Math.round(lastLocation.getSpeed() * 3.6f)) + " km/h", 15, Color.WHITE, true);
+            navigationSpeedView = text("GPS  " + (lastLocation == null || !lastLocation.hasSpeed() ? "-- km/h" :
+                    Math.round(lastLocation.getSpeed() * 3.6f) + " km/h"), 15, Color.WHITE, true);
+            TextView speedOverlay = navigationSpeedView;
             speedOverlay.setBackgroundColor(Color.argb(210, 10, 20, 30));
             speedOverlay.setPadding(dp(12), dp(8), dp(12), dp(8));
             FrameLayout.LayoutParams speedLp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT);
@@ -405,11 +415,11 @@ public class MainActivity extends Activity {
         dock.setGravity(Gravity.CENTER);
         dock.setPadding(dp(5), dp(4), dp(5), dp(2));
         dock.setBackgroundColor(Color.rgb(12, 18, 26));
-        dock.addView(iconButton("⌂", "App launcher", v -> { screenMode = 2; showDashboard(); }),
+        dock.addView(iconButton("⌂", "App launcher", v -> setScreenMode(2)),
                 new LinearLayout.LayoutParams(0, dp(44), 1));
-        dock.addView(iconButton("▣", "Split dashboard", v -> { screenMode = 0; showDashboard(); }),
+        dock.addView(iconButton("▣", "Split dashboard", v -> setScreenMode(0)),
                 new LinearLayout.LayoutParams(0, dp(44), 1));
-        dock.addView(iconButton("➤", "Full navigation", v -> { screenMode = 1; showDashboard(); }),
+        dock.addView(iconButton("➤", "Full navigation", v -> setScreenMode(1)),
                 new LinearLayout.LayoutParams(0, dp(44), 1));
         dock.addView(iconButton("◎", "Recenter map", v -> recenterMap()),
                 new LinearLayout.LayoutParams(0, dp(44), 1));
@@ -433,6 +443,12 @@ public class MainActivity extends Activity {
         EditText destinationInput = new EditText(this);
         destinationInput.setSingleLine(true);
         destinationInput.setHint("Place, address or landmark");
+        String previousDestination = getSharedPreferences("bikeroute", MODE_PRIVATE)
+                .getString("last_destination", "");
+        if (previousDestination != null && !previousDestination.isEmpty()) {
+            destinationInput.setText(previousDestination);
+            destinationInput.setSelection(destinationInput.getText().length());
+        }
         destinationInput.setTextColor(Color.WHITE);
         destinationInput.setHintTextColor(muted);
         destinationInput.setPadding(dp(12), dp(8), dp(12), dp(8));
@@ -462,6 +478,8 @@ public class MainActivity extends Activity {
                     @Override public void onSuccess(NavigationService.Route route) {
                         routeRequestPending = false;
                         activeDestinationQuery = destination;
+                        getSharedPreferences("bikeroute", MODE_PRIVATE).edit()
+                                .putString("last_destination", destination).apply();
                         activeRoute = route;
                         if (map != null) {
                             Style style = map.getStyle();
