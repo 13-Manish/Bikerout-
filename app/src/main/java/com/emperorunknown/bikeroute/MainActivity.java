@@ -381,8 +381,12 @@ public class MainActivity extends Activity {
 
             LinearLayout mapHeader = new LinearLayout(this);
             mapHeader.setGravity(Gravity.CENTER_VERTICAL);
-            mapHeader.addView(text("LIVE NAVIGATION", 16, Color.WHITE, true),
-                    new LinearLayout.LayoutParams(0, -2, 1));
+            String mapHeading = activeRoute == null ? "LIVE NAVIGATION"
+                    : String.format(Locale.getDefault(), "%s  •  %.1f km  •  %.0f min",
+                            activeRoute.destination, activeRoute.distanceKm, activeRoute.durationMinutes);
+            navigationStatusView = text(mapHeading, 13, Color.WHITE, true);
+            navigationStatusView.setMaxLines(1);
+            mapHeader.addView(navigationStatusView, new LinearLayout.LayoutParams(0, -2, 1));
             mapHeader.addView(iconButton("⌕", "Search motorcycle destination", v -> openMapSearch()),
                     new LinearLayout.LayoutParams(dp(48), dp(42)));
             mapHeader.addView(iconButton("◎", "Recenter map", v -> recenterMap()),
