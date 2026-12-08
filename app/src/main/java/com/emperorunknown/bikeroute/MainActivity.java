@@ -524,10 +524,19 @@ public class MainActivity extends Activity {
         float[] distance = new float[1];
         while (activeManeuverIndex < activeRoute.maneuvers.size() - 1) {
             NavigationService.Maneuver current = activeRoute.maneuvers.get(activeManeuverIndex);
+            NavigationService.Maneuver following = activeRoute.maneuvers.get(activeManeuverIndex + 1);
+            float[] currentDistance = new float[1];
+            float[] followingDistance = new float[1];
             Location.distanceBetween(location.getLatitude(), location.getLongitude(),
-                    current.location.getLatitude(), current.location.getLongitude(), distance);
-            if (distance[0] <= 35f) activeManeuverIndex++;
-            else break;
+                    current.location.getLatitude(), current.location.getLongitude(), currentDistance);
+            Location.distanceBetween(location.getLatitude(), location.getLongitude(),
+                    following.location.getLatitude(), following.location.getLongitude(), followingDistance);
+            // Advance if the rider reaches this turn or has clearly passed it.
+            if (currentDistance[0] <= 35f || followingDistance[0] + 12f < currentDistance[0]) {
+                activeManeuverIndex++;
+            } else {
+                break;
+            }
         }
         NavigationService.Maneuver next = activeRoute.maneuvers.get(activeManeuverIndex);
         if (navigationStatusView != null) {
