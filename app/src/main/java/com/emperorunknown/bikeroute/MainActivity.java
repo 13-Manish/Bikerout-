@@ -252,11 +252,7 @@ public class MainActivity extends Activity {
     private int fortyEight() { return 48; }
 
     private TextView mapPlaceholder() {
-        TextView map = text("⌖
-
-Your route will appear here
-
-Open Maps to start navigation", 15, muted, true);
+        TextView map = text("⌖\n\nYour route will appear here\n\nOpen Maps to start navigation", 15, muted, true);
         map.setGravity(Gravity.CENTER);
         map.setBackgroundColor(Color.rgb(16, 24, 34));
         return map;
