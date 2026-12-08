@@ -36,14 +36,26 @@ public final class NavigationService {
         public final double durationMinutes;
         public final String destination;
         public final String firstInstruction;
+        public final List<Maneuver> maneuvers;
 
         Route(List<LatLng> points, double distanceKm, double durationMinutes,
-              String destination, String firstInstruction) {
+              String destination, String firstInstruction, List<Maneuver> maneuvers) {
             this.points = points;
             this.distanceKm = distanceKm;
             this.durationMinutes = durationMinutes;
             this.destination = destination;
             this.firstInstruction = firstInstruction;
+            this.maneuvers = maneuvers;
+        }
+    }
+
+    public static final class Maneuver {
+        public final LatLng location;
+        public final String instruction;
+
+        Maneuver(LatLng location, String instruction) {
+            this.location = location;
+            this.instruction = instruction;
         }
     }
 
@@ -85,19 +97,33 @@ public final class NavigationService {
                 JSONArray legs = trip.optJSONArray("legs");
                 if (legs == null || legs.length() == 0) throw new Exception("No route geometry was returned");
                 List<LatLng> points = new ArrayList<>();
+                List<Maneuver> routeManeuvers = new ArrayList<>();
                 String firstInstruction = "Follow the highlighted route";
                 for (int i = 0; i < legs.length(); i++) {
                     JSONObject leg = legs.getJSONObject(i);
                     String shape = leg.optString("shape", "");
-                    points.addAll(decodePolyline6(shape));
+                    List<LatLng> legPoints = decodePolyline6(shape);
+                    int shapeOffset = points.size();
+                    points.addAll(legPoints);
                     JSONArray maneuvers = leg.optJSONArray("maneuvers");
-                    if (i == 0 && maneuvers != null && maneuvers.length() > 0) {
-                        firstInstruction = maneuvers.getJSONObject(0).optString("instruction", firstInstruction);
+                    if (maneuvers != null) {
+                        for (int m = 0; m < maneuvers.length(); m++) {
+                            JSONObject maneuver = maneuvers.getJSONObject(m);
+                            String instruction = maneuver.optString("instruction", "");
+                            int shapeIndex = maneuver.optInt("begin_shape_index", 0);
+                            if (!instruction.isEmpty() && !legPoints.isEmpty()) {
+                                int safeIndex = Math.max(0, Math.min(shapeIndex, legPoints.size() - 1));
+                                routeManeuvers.add(new Maneuver(legPoints.get(safeIndex), instruction));
+                            }
+                            if (i == 0 && m == 0 && !instruction.isEmpty()) {
+                                firstInstruction = instruction;
+                            }
+                        }
                     }
                 }
                 if (points.size() < 2) throw new Exception("The route geometry is incomplete");
                 Route route = new Route(points, summary.optDouble("length", 0),
-                        summary.optDouble("time", 0) / 60.0, destination, firstInstruction);
+                        summary.optDouble("time", 0) / 60.0, destination, firstInstruction, routeManeuvers);
                 MAIN.post(() -> callback.onSuccess(route));
             } catch (Exception error) {
                 String message = error.getMessage() == null ? "Unable to calculate route" : error.getMessage();
