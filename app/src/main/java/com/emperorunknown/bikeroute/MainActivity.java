@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.pm.ActivityInfo;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
@@ -32,6 +33,7 @@ public class MainActivity extends Activity {
     private TextView clockView;
     private TextView dateView;
     private boolean navigationOnly = false;
+    private int rotationMode = 0; // 0=landscape, 1=reverse landscape, 2=auto landscape
     private TextView speedView;
     private LocationManager locationManager;
     private static final int LOCATION_REQUEST = 41;
@@ -64,6 +66,8 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         SharedPreferences prefs = getSharedPreferences("bikeroute", MODE_PRIVATE);
         navigationOnly = prefs.getBoolean("navigation_only", false);
+        rotationMode = prefs.getInt("rotation_mode", 0);
+        applyRotation();
         getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                         | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
@@ -103,6 +107,20 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    private void cycleRotation() {
+        rotationMode = (rotationMode + 1) % 3;
+        getSharedPreferences("bikeroute", MODE_PRIVATE).edit().putInt("rotation_mode", rotationMode).apply();
+        applyRotation();
+        String label = rotationMode == 0 ? "Landscape left" : rotationMode == 1 ? "Landscape right" : "Auto rotation";
+        Toast.makeText(this, label, Toast.LENGTH_SHORT).show();
+    }
+
+    private void applyRotation() {
+        if (rotationMode == 0) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+        else if (rotationMode == 1) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE);
+        else setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+    }
+
     private void setNavigationOnly(boolean value) {
         navigationOnly = value;
         getSharedPreferences("bikeroute", MODE_PRIVATE).edit()
@@ -129,6 +147,9 @@ public class MainActivity extends Activity {
             TextView title = text("BIKEROUTE", 19, Color.WHITE, true);
             toolbar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
             addClock(toolbar);
+            toolbar.addView(iconButton("↻", "Change screen rotation", new View.OnClickListener() {
+                @Override public void onClick(View v) { cycleRotation(); }
+            }), new LinearLayout.LayoutParams(dp(54), dp(54)));
             toolbar.addView(iconButton("▤", "Split screen", new View.OnClickListener() {
                 @Override public void onClick(View v) { setNavigationOnly(false); }
             }), new LinearLayout.LayoutParams(dp(58), dp(54)));
@@ -147,7 +168,12 @@ public class MainActivity extends Activity {
         TextView brand = text("BIKEROUTE", 20, Color.WHITE, true);
         header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
         addClock(header);
+        header.addView(iconButton("↻", "Change screen rotation", new View.OnClickListener() {
+            @Override public void onClick(View v) { cycleRotation(); }
+        }), new LinearLayout.LayoutParams(dp(54), dp(50)));
         left.addView(header);
+        left.addView(speedometerView(), new LinearLayout.LayoutParams(-1, dp(105)));
+        addGap(left, 10);
         left.addView(text("RIDE  •  CONNECT  •  EXPLORE", 10, blue, true));
         addGap(left, 20);
 
@@ -212,8 +238,25 @@ public class MainActivity extends Activity {
         parent.addView(clock, new LinearLayout.LayoutParams(-2, -2));
     }
 
-    private View speedometerView() {\n        LinearLayout speedPanel = new LinearLayout(this);\n        speedPanel.setOrientation(LinearLayout.VERTICAL);\n        speedPanel.setGravity(Gravity.CENTER);\n        speedPanel.setBackgroundColor(Color.rgb(12, 39, 57));\n        speedPanel.addView(text("GPS SPEED  •  KM/H", 10, blue, true));\n        speedView = text("--",  fortyEight(), Color.WHITE, true);\n        speedPanel.addView(speedView);\n        return speedPanel;\n    }\n\n    private int fortyEight() { return 48; }\n\n    private TextView mapPlaceholder() {
-        TextView map = text("⌖\n\nYour route will appear here\n\nOpen Maps to start navigation", 15, muted, true);
+    private View speedometerView() {
+        LinearLayout speedPanel = new LinearLayout(this);
+        speedPanel.setOrientation(LinearLayout.VERTICAL);
+        speedPanel.setGravity(Gravity.CENTER);
+        speedPanel.setBackgroundColor(Color.rgb(12, 39, 57));
+        speedPanel.addView(text("GPS SPEED  •  KM/H", 10, blue, true));
+        speedView = text("--",  fortyEight(), Color.WHITE, true);
+        speedPanel.addView(speedView);
+        return speedPanel;
+    }
+
+    private int fortyEight() { return 48; }
+
+    private TextView mapPlaceholder() {
+        TextView map = text("⌖
+
+Your route will appear here
+
+Open Maps to start navigation", 15, muted, true);
         map.setGravity(Gravity.CENTER);
         map.setBackgroundColor(Color.rgb(16, 24, 34));
         return map;
