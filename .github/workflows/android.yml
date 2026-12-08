@@ -2,7 +2,7 @@ name: Build BikeRoute Android
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "major-update" ]
   workflow_dispatch:
 
 jobs:
