@@ -3,6 +3,8 @@ package com.emperorunknown.bikeroute;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Intent;
@@ -29,6 +31,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -68,6 +71,7 @@ public class MainActivity extends Activity {
     private ImageView trackArtworkView;
     private TextView notificationTitleView;
     private TextView notificationBodyView;
+    private TextView phoneLinkStatusView;
     private TextView tripDistanceView, tripTimeView, tripAverageView, tripMaxView;
     private Location previousTripLocation;
     private double tripDistanceMeters = 0;
@@ -190,6 +194,7 @@ public class MainActivity extends Activity {
         startGps();
         refreshMusic();
         refreshNotifications();
+        refreshPhoneLink();
         handler.postDelayed(musicRefresher, MUSIC_REFRESH_MS);
     }
 
@@ -382,22 +387,31 @@ public class MainActivity extends Activity {
             addGap(left, 9);
             left.addView(musicPanel(), new LinearLayout.LayoutParams(-1, dp(190)));
             addGap(left, 8);
-            left.addView(text("PHONE NOTIFICATIONS", 10, muted, true));
+            left.addView(text("PHONE CONNECTION & ALERTS", 10, muted, true));
             LinearLayout alerts = new LinearLayout(this);
             alerts.setOrientation(LinearLayout.VERTICAL);
             alerts.setPadding(dp(10), dp(8), dp(10), dp(8));
             alerts.setBackgroundColor(Color.rgb(17, 24, 33));
+            phoneLinkStatusView = text("Checking paired iQOO phone…", 10, blue, true);
+            alerts.addView(phoneLinkStatusView);
             notificationTitleView = text("No notifications yet", 13, Color.WHITE, true);
             notificationBodyView = text("Phone alerts will appear here", 11, muted, false);
             notificationTitleView.setMaxLines(1);
             notificationBodyView.setMaxLines(2);
             alerts.addView(notificationTitleView);
             alerts.addView(notificationBodyView);
-            TextView access = text("ENABLE ACCESS", 9, blue, true);
+            LinearLayout actions = new LinearLayout(this);
+            actions.setGravity(Gravity.CENTER_VERTICAL);
+            TextView access = text("NOTIFICATION ACCESS", 9, blue, true);
             access.setPadding(0, dp(5), 0, 0);
             access.setOnClickListener(v -> openNotificationAccess());
-            alerts.addView(access);
-            left.addView(alerts, new LinearLayout.LayoutParams(-1, dp(76)));
+            actions.addView(access, new LinearLayout.LayoutParams(0, -2, 1));
+            TextView pair = text("PAIR iQOO", 9, blue, true);
+            pair.setPadding(dp(6), dp(5), 0, 0);
+            pair.setOnClickListener(v -> openBluetoothSettings());
+            actions.addView(pair);
+            alerts.addView(actions);
+            left.addView(alerts, new LinearLayout.LayoutParams(-1, dp(88)));
             addGap(left, 8);
             left.addView(rideStatsPanel(), new LinearLayout.LayoutParams(-1, dp(102)));
             left.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
@@ -418,9 +432,13 @@ public class MainActivity extends Activity {
             right.addView(mapHeader);
             addGap(right, 6);
             right.addView(mapContainer(), new LinearLayout.LayoutParams(-1, 0, 1));
+            ScrollView leftScroll = new ScrollView(this);
+            leftScroll.setFillViewport(true);
+            leftScroll.setClipToPadding(false);
+            leftScroll.addView(left, new ScrollView.LayoutParams(-1, -2));
             LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(0, -1, 0.88f);
             leftLp.setMargins(0, 0, dp(9), 0);
-            body.addView(left, leftLp);
+            body.addView(leftScroll, leftLp);
             body.addView(right, new LinearLayout.LayoutParams(0, -1, 1.12f));
             root.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
         }
@@ -594,6 +612,7 @@ public class MainActivity extends Activity {
         @Override public void run() {
             refreshMusic();
             refreshNotifications();
+            refreshPhoneLink();
             if (!isFinishing()) handler.postDelayed(this, MUSIC_REFRESH_MS);
         }
     };
@@ -636,6 +655,49 @@ public class MainActivity extends Activity {
         access.setOnClickListener(v -> openNotificationAccess());
         music.addView(access);
         return music;
+    }
+
+    private void refreshPhoneLink() {
+        if (phoneLinkStatusView == null) return;
+        BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
+        if (adapter == null) {
+            phoneLinkStatusView.setText("Bluetooth unavailable on this dashboard");
+            return;
+        }
+        if (!adapter.isEnabled()) {
+            phoneLinkStatusView.setText("Bluetooth is off  •  Tap PAIR iQOO");
+            return;
+        }
+        try {
+            java.util.Set<BluetoothDevice> paired = adapter.getBondedDevices();
+            String iqooName = null;
+            if (paired != null) {
+                for (BluetoothDevice device : paired) {
+                    String name = device.getName();
+                    if (name != null && name.toLowerCase(Locale.ROOT).contains("iqoo")) {
+                        iqooName = name;
+                        break;
+                    }
+                }
+            }
+            phoneLinkStatusView.setText(iqooName == null
+                    ? "iQOO not paired yet  •  Tap PAIR iQOO"
+                    : iqooName + " paired  •  Android Auto receiver pending");
+        } catch (SecurityException denied) {
+            phoneLinkStatusView.setText("Allow Bluetooth access in Android settings");
+        }
+    }
+
+    private void openBluetoothSettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
+        } catch (ActivityNotFoundException error) {
+            try {
+                startActivity(new Intent(Settings.ACTION_SETTINGS));
+            } catch (ActivityNotFoundException ignored) {
+                Toast.makeText(this, "Open Bluetooth settings on the dashboard", Toast.LENGTH_SHORT).show();
+            }
+        }
     }
 
     private void openNotificationAccess() {
