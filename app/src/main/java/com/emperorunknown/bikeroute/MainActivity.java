@@ -14,6 +14,8 @@ import android.media.session.PlaybackState;
 import android.media.session.MediaSessionManager;
 import android.media.session.MediaController;
 import android.graphics.Color;
+import android.graphics.Bitmap;
+import android.widget.ImageView;
 import android.graphics.Typeface;
 import android.location.Location;
 import android.location.LocationListener;
@@ -52,6 +54,7 @@ public class MainActivity extends Activity {
     private TextView speedView;
     private TextView trackTitleView;
     private TextView trackArtistView;
+    private ImageView trackArtworkView;
     private TextView notificationTitleView;
     private TextView notificationBodyView;
     private TextView tripDistanceView, tripTimeView, tripAverageView, tripMaxView;
@@ -420,12 +423,26 @@ public class MainActivity extends Activity {
         music.setPadding(dp(10), dp(9), dp(10), dp(9));
         music.setBackgroundColor(Color.rgb(12, 39, 57));
         music.addView(text("NOW PLAYING", 10, blue, true));
+        LinearLayout trackRow = new LinearLayout(this);
+        trackRow.setGravity(Gravity.CENTER_VERTICAL);
+        trackArtworkView = new ImageView(this);
+        trackArtworkView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        trackArtworkView.setBackgroundColor(Color.rgb(29, 48, 65));
+        trackArtworkView.setImageResource(android.R.drawable.ic_media_play);
+        LinearLayout.LayoutParams artLp = new LinearLayout.LayoutParams(dp(62), dp(62));
+        artLp.setMargins(0, dp(5), dp(9), dp(5));
+        trackRow.addView(trackArtworkView, artLp);
+        LinearLayout trackText = new LinearLayout(this);
+        trackText.setOrientation(LinearLayout.VERTICAL);
+        trackText.setGravity(Gravity.CENTER_VERTICAL);
         trackTitleView = text("No active music", 15, Color.WHITE, true);
-        trackArtistView = text("Allow notification access to connect", 10, muted, false);
-        trackTitleView.setMaxLines(1);
+        trackArtistView = text("Connect a music session", 10, muted, false);
+        trackTitleView.setMaxLines(2);
         trackArtistView.setMaxLines(1);
-        music.addView(trackTitleView);
-        music.addView(trackArtistView);
+        trackText.addView(trackTitleView);
+        trackText.addView(trackArtistView);
+        trackRow.addView(trackText, new LinearLayout.LayoutParams(0, -1, 1));
+        music.addView(trackRow, new LinearLayout.LayoutParams(-1, dp(72)));
         LinearLayout controls = new LinearLayout(this);
         controls.setGravity(Gravity.CENTER);
         controls.addView(iconButton("⏮", "Previous track", v -> sendMediaCommand(0)), weightedButton());
@@ -468,6 +485,7 @@ public class MainActivity extends Activity {
             if (activeMediaController == null) {
                 trackTitleView.setText("No active music");
                 trackArtistView.setText("Start music on your phone");
+                if (trackArtworkView != null) trackArtworkView.setImageResource(android.R.drawable.ic_media_play);
                 return;
             }
             MediaMetadata metadata = activeMediaController.getMetadata();
@@ -476,6 +494,12 @@ public class MainActivity extends Activity {
                 String artist = metadata.getString(MediaMetadata.METADATA_KEY_ARTIST);
                 trackTitleView.setText(title == null || title.isEmpty() ? "Unknown track" : title);
                 trackArtistView.setText(artist == null || artist.isEmpty() ? "Music playing" : artist);
+                if (trackArtworkView != null) {
+                    Bitmap artwork = metadata.getBitmap(MediaMetadata.METADATA_KEY_ART);
+                    if (artwork == null) artwork = metadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+                    if (artwork != null) trackArtworkView.setImageBitmap(artwork);
+                    else trackArtworkView.setImageResource(android.R.drawable.ic_media_play);
+                }
             } else {
                 trackTitleView.setText("Music session connected");
                 trackArtistView.setText("Track details unavailable");
@@ -484,6 +508,7 @@ public class MainActivity extends Activity {
             if (trackTitleView != null) {
                 trackTitleView.setText("Notification access needed");
                 trackArtistView.setText("Tap CONNECT MUSIC below");
+                if (trackArtworkView != null) trackArtworkView.setImageResource(android.R.drawable.ic_media_play);
             }
         }
     }
