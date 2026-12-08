@@ -2,6 +2,7 @@ package com.emperorunknown.bikeroute;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Intent;
@@ -16,6 +17,7 @@ import android.media.session.MediaController;
 import android.graphics.Color;
 import android.graphics.Bitmap;
 import android.widget.ImageView;
+import android.widget.EditText;
 import android.graphics.Typeface;
 import android.location.Location;
 import android.location.LocationListener;
@@ -36,6 +38,13 @@ import org.maplibre.android.camera.CameraPosition;
 import org.maplibre.android.geometry.LatLng;
 import org.maplibre.android.maps.MapLibreMap;
 import org.maplibre.android.maps.MapView;
+import org.maplibre.android.maps.Style;
+import org.maplibre.android.style.layers.LineLayer;
+import org.maplibre.android.style.layers.PropertyFactory;
+import org.maplibre.android.style.sources.GeoJsonSource;
+import com.mapbox.geojson.Feature;
+import com.mapbox.geojson.LineString;
+import com.mapbox.geojson.Point;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -71,6 +80,9 @@ public class MainActivity extends Activity {
     private LocationManager locationManager;
     private MapView mapView;
     private MapLibreMap map;
+    private NavigationService.Route activeRoute;
+    private TextView navigationStatusView;
+    private boolean routeRequestPending = false;
     private Location lastLocation;
     private boolean mapCameraInitialized = false;
     private static final int LOCATION_REQUEST = 41;
@@ -126,7 +138,9 @@ public class MainActivity extends Activity {
         mapView.onCreate(savedInstanceState);
         mapView.getMapAsync(mapLibreMap -> {
             map = mapLibreMap;
-            map.setStyle(MAP_STYLE);
+            map.setStyle(MAP_STYLE, style -> {
+                if (activeRoute != null) drawRoute(style, activeRoute);
+            });
             map.setCameraPosition(new CameraPosition.Builder()
                     .target(new LatLng(22.5, 79.0))
                     .zoom(4.2)
@@ -317,6 +331,10 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(-1, dp(46));
             searchLp.setMargins(0, dp(5), 0, dp(7));
             root.addView(search, searchLp);
+            navigationStatusView = text("Search a destination to plan a motorcycle route", 12, Color.WHITE, true);
+            navigationStatusView.setPadding(dp(10), dp(7), dp(10), dp(7));
+            navigationStatusView.setBackgroundColor(Color.rgb(17, 29, 41));
+            root.addView(navigationStatusView, new LinearLayout.LayoutParams(-1, dp(36)));
             FrameLayout mapFrame = new FrameLayout(this);
             mapFrame.addView(mapContainer(), new FrameLayout.LayoutParams(-1, -1));
             TextView speedOverlay = text("GPS  " + (lastLocation == null ? "--" :
@@ -361,6 +379,8 @@ public class MainActivity extends Activity {
             mapHeader.setGravity(Gravity.CENTER_VERTICAL);
             mapHeader.addView(text("LIVE NAVIGATION", 16, Color.WHITE, true),
                     new LinearLayout.LayoutParams(0, -2, 1));
+            mapHeader.addView(iconButton("⌕", "Search motorcycle destination", v -> openMapSearch()),
+                    new LinearLayout.LayoutParams(dp(48), dp(42)));
             mapHeader.addView(iconButton("◎", "Recenter map", v -> recenterMap()),
                     new LinearLayout.LayoutParams(dp(48), dp(42)));
             right.addView(mapHeader);
@@ -402,11 +422,80 @@ public class MainActivity extends Activity {
     }
 
     private void openMapSearch() {
+        EditText destinationInput = new EditText(this);
+        destinationInput.setSingleLine(true);
+        destinationInput.setHint("Place, address or landmark");
+        destinationInput.setTextColor(Color.WHITE);
+        destinationInput.setHintTextColor(muted);
+        destinationInput.setPadding(dp(12), dp(8), dp(12), dp(8));
+        new AlertDialog.Builder(this)
+                .setTitle("Where to?")
+                .setView(destinationInput)
+                .setNegativeButton("CANCEL", null)
+                .setPositiveButton("ROUTE", (dialog, which) -> requestMotorcycleRoute(destinationInput.getText().toString().trim()))
+                .show();
+    }
+
+    private void requestMotorcycleRoute(String destination) {
+        if (destination.isEmpty()) {
+            Toast.makeText(this, "Enter a destination", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (lastLocation == null) {
+            Toast.makeText(this, "Waiting for GPS location. Try again outdoors.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (routeRequestPending) return;
+        routeRequestPending = true;
+        if (navigationStatusView != null) navigationStatusView.setText("Finding destination and calculating motorcycle route…");
+        NavigationService.calculate(destination, lastLocation.getLatitude(), lastLocation.getLongitude(),
+                new NavigationService.Callback() {
+                    @Override public void onSuccess(NavigationService.Route route) {
+                        routeRequestPending = false;
+                        activeRoute = route;
+                        if (map != null) {
+                            Style style = map.getStyle();
+                            if (style != null) drawRoute(style, route);
+                        }
+                        String summary = String.format(Locale.getDefault(), "%s  •  %.1f km  •  %.0f min",
+                                route.destination, route.distanceKm, route.durationMinutes);
+                        if (navigationStatusView != null) navigationStatusView.setText(summary);
+                        if (map != null && !route.points.isEmpty()) {
+                            map.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(
+                                    route.points.get(0), 12.5));
+                        }
+                        Toast.makeText(MainActivity.this, route.firstInstruction, Toast.LENGTH_LONG).show();
+                    }
+                    @Override public void onError(String message) {
+                        routeRequestPending = false;
+                        if (navigationStatusView != null) navigationStatusView.setText("Route unavailable — " + message);
+                        Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
+                    }
+                });
+    }
+
+    private void drawRoute(Style style, NavigationService.Route route) {
         try {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q="));
-            startActivity(intent);
-        } catch (ActivityNotFoundException e) {
-            Toast.makeText(this, "No map search app is available", Toast.LENGTH_SHORT).show();
+            if (style.getSource("bikeroute-route-source") != null) {
+                style.removeLayer("bikeroute-route-line");
+                style.removeSource("bikeroute-route-source");
+            }
+            List<Point> coordinates = new java.util.ArrayList<>();
+            for (LatLng point : route.points) {
+                coordinates.add(Point.fromLngLat(point.getLongitude(), point.getLatitude()));
+            }
+            GeoJsonSource source = new GeoJsonSource("bikeroute-route-source",
+                    Feature.fromGeometry(LineString.fromLngLats(coordinates)));
+            style.addSource(source);
+            LineLayer line = new LineLayer("bikeroute-route-line", "bikeroute-route-source");
+            line.withProperties(
+                    PropertyFactory.lineColor("#00AEFF"),
+                    PropertyFactory.lineWidth(5f),
+                    PropertyFactory.lineCap("round"),
+                    PropertyFactory.lineJoin("round"));
+            style.addLayer(line);
+        } catch (Exception error) {
+            Toast.makeText(this, "Unable to display route on map", Toast.LENGTH_SHORT).show();
         }
     }
 
