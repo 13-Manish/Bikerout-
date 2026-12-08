@@ -19,6 +19,7 @@ public class MainActivity extends Activity {
     private final int panel = Color.rgb(25, 32, 42);
     private final int blue = Color.rgb(0, 174, 255);
     private final int muted = Color.rgb(155, 170, 188);
+    private boolean navigationOnly = false;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -26,6 +27,10 @@ public class MainActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                         | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        showDashboard();
+    }
+
+    private void showDashboard() {
         setContentView(buildDashboard());
     }
 
@@ -35,11 +40,36 @@ public class MainActivity extends Activity {
         root.setPadding(dp(18), dp(14), dp(18), dp(14));
         root.setBackgroundColor(background);
 
+        if (navigationOnly) {
+            LinearLayout navPanel = panelColumn();
+            LinearLayout toolbar = new LinearLayout(this);
+            toolbar.setOrientation(LinearLayout.HORIZONTAL);
+            toolbar.setGravity(Gravity.CENTER_VERTICAL);
+
+            TextView title = text("BIKEROUTE  /  NAVIGATION", 18, Color.WHITE, true);
+            toolbar.addView(title, new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+            toolbar.addView(actionButton("SPLIT SCREEN", new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    navigationOnly = false;
+                    showDashboard();
+                }
+            }), new LinearLayout.LayoutParams(dp(170), dp(48)));
+            navPanel.addView(toolbar);
+            addGap(navPanel, 12);
+
+            TextView map = mapPlaceholder();
+            navPanel.addView(map, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+            root.addView(navPanel, new LinearLayout.LayoutParams(
+                    LinearLayout.MATCH_PARENT, LinearLayout.MATCH_PARENT));
+            return root;
+        }
+
         LinearLayout left = panelColumn();
         LinearLayout right = panelColumn();
 
-        TextView brand = text("BIKEROUTE", 20, Color.WHITE, true);
-        left.addView(brand);
+        left.addView(text("BIKEROUTE", 20, Color.WHITE, true));
         left.addView(text("RIDE • CONNECT • EXPLORE", 10, blue, true));
         addGap(left, 26);
         left.addView(text("NOW PLAYING", 11, muted, true));
@@ -51,13 +81,21 @@ public class MainActivity extends Activity {
         left.addView(text("PHONE & NOTIFICATIONS", 11, muted, true));
         left.addView(text("Waiting for phone connection", 13, Color.WHITE, false));
 
-        TextView navTitle = text("NAVIGATION", 18, Color.WHITE, true);
-        right.addView(navTitle);
+        LinearLayout navToolbar = new LinearLayout(this);
+        navToolbar.setOrientation(LinearLayout.HORIZONTAL);
+        navToolbar.setGravity(Gravity.CENTER_VERTICAL);
+        navToolbar.addView(text("NAVIGATION", 18, Color.WHITE, true),
+                new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        navToolbar.addView(actionButton("NAV ONLY", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                navigationOnly = true;
+                showDashboard();
+            }
+        }), new LinearLayout.LayoutParams(dp(125), dp(44)));
+        right.addView(navToolbar);
         addGap(right, 8);
-        TextView map = text("Your route will appear here", 16, muted, true);
-        map.setGravity(Gravity.CENTER);
-        map.setBackgroundColor(Color.rgb(18, 26, 36));
-        right.addView(map, new LinearLayout.LayoutParams(
+
+        right.addView(mapPlaceholder(), new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
         addGap(right, 12);
 
@@ -82,6 +120,13 @@ public class MainActivity extends Activity {
         root.addView(right, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.MATCH_PARENT, 1.1f));
         return root;
+    }
+
+    private TextView mapPlaceholder() {
+        TextView map = text("Your route will appear here", 16, muted, true);
+        map.setGravity(Gravity.CENTER);
+        map.setBackgroundColor(Color.rgb(18, 26, 36));
+        return map;
     }
 
     private LinearLayout panelColumn() {
