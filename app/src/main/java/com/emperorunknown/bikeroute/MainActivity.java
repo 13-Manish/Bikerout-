@@ -728,7 +728,19 @@ public class MainActivity extends Activity {
 
     private View rideStatsPanel() {
         LinearLayout p = new LinearLayout(this); p.setOrientation(LinearLayout.VERTICAL); p.setPadding(dp(9), dp(7), dp(9), dp(6)); p.setBackgroundColor(Color.rgb(17,29,41));
-        p.addView(text("RIDE INFORMATION",10,blue,true));
+        LinearLayout heading = new LinearLayout(this);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        heading.addView(text("RIDE INFORMATION",10,blue,true), new LinearLayout.LayoutParams(0,-2,1));
+        TextView reset = text("RESET",9,muted,true);
+        reset.setPadding(dp(8),dp(2),dp(2),dp(2));
+        reset.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setTitle("Reset ride statistics?")
+                .setMessage("This clears the saved distance, moving time and speed records.")
+                .setNegativeButton("CANCEL", null)
+                .setPositiveButton("RESET", (dialog, which) -> resetRideStats())
+                .show());
+        heading.addView(reset);
+        p.addView(heading);
         LinearLayout a = new LinearLayout(this); a.setGravity(Gravity.CENTER_VERTICAL);
         tripDistanceView = text("0.0 km",14,Color.WHITE,true); tripTimeView = text("00:00",14,Color.WHITE,true);
         a.addView(tripDistanceView,new LinearLayout.LayoutParams(0,-2,1)); a.addView(tripTimeView,new LinearLayout.LayoutParams(0,-2,1)); p.addView(a);
@@ -747,8 +759,20 @@ public class MainActivity extends Activity {
         double average = elapsed > 0 ? km / (elapsed / 3600.0) : 0.0;
         tripDistanceView.setText(String.format(Locale.getDefault(), "%.1f km", km));
         tripTimeView.setText(duration);
-        tripAverageView.setText(String.format(Locale.getDefault(), "AVG %.1f", average));
-        tripMaxView.setText(String.format(Locale.getDefault(), "MAX %.0f", tripMaxSpeedKmh));
+        tripAverageView.setText(String.format(Locale.getDefault(), "AVG %.1f km/h", average));
+        tripMaxView.setText(String.format(Locale.getDefault(), "MAX %.0f km/h", tripMaxSpeedKmh));
+    }
+
+
+    private void resetRideStats() {
+        tripDistanceMeters = 0;
+        tripMaxSpeedKmh = 0;
+        tripDurationMillis = 0;
+        previousTripLocation = lastLocation == null ? null : new Location(lastLocation);
+        previousTripLocationTime = lastLocation == null ? 0L : lastLocation.getTime();
+        getSharedPreferences("bikeroute_trip", MODE_PRIVATE).edit().clear().apply();
+        refreshRideStats();
+        Toast.makeText(this, "Ride statistics reset", Toast.LENGTH_SHORT).show();
     }
 
     private View speedometerView() {
