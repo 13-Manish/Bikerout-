@@ -106,6 +106,18 @@ public class MainActivity extends Activity {
             if (map != null && !mapCameraInitialized) {
                 centerMapOn(location, 15.0);
                 mapCameraInitialized = true;
+            } else if (map != null && activeRoute != null
+                    && location.hasAccuracy() && location.getAccuracy() <= 35f) {
+                // Keep the live motorcycle route centered on the rider and aligned to GPS heading.
+                double bearing = location.hasBearing() ? location.getBearing() : 0.0;
+                CameraPosition followPosition = new CameraPosition.Builder()
+                        .target(new LatLng(location.getLatitude(), location.getLongitude()))
+                        .zoom(16.0)
+                        .bearing(bearing)
+                        .tilt(42.0)
+                        .build();
+                map.animateCamera(org.maplibre.android.camera.CameraUpdateFactory
+                        .newCameraPosition(followPosition), 650);
             }
         }
         @Override public void onStatusChanged(String provider, int status, Bundle extras) { }
