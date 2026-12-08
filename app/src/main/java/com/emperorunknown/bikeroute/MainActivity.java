@@ -52,6 +52,8 @@ public class MainActivity extends Activity {
     private TextView speedView;
     private TextView trackTitleView;
     private TextView trackArtistView;
+    private TextView notificationTitleView;
+    private TextView notificationBodyView;
     private MediaController activeMediaController;
     private static final int MUSIC_REFRESH_MS = 3000;
     private boolean navigationOnly = false;
@@ -140,6 +142,7 @@ public class MainActivity extends Activity {
         if (mapView != null) mapView.onResume();
         startGps();
         refreshMusic();
+        refreshNotifications();
         handler.postDelayed(musicRefresher, MUSIC_REFRESH_MS);
     }
 
@@ -276,8 +279,21 @@ public class MainActivity extends Activity {
         addGap(left, 18);
         left.addView(text("PHONE & NOTIFICATIONS", 11, muted, true));
         addGap(left, 5);
-        left.addView(text("Phone integration coming next", 12, Color.WHITE, false));
-        left.addView(text("Calls and alerts will appear here", 10, muted, false));
+        LinearLayout alerts = new LinearLayout(this);
+        alerts.setOrientation(LinearLayout.VERTICAL);
+        alerts.setPadding(dp(10), dp(8), dp(10), dp(8));
+        alerts.setBackgroundColor(Color.rgb(17, 24, 33));
+        notificationTitleView = text("No notifications yet", 13, Color.WHITE, true);
+        notificationBodyView = text("Phone alerts will appear here", 11, muted, false);
+        notificationTitleView.setMaxLines(1);
+        notificationBodyView.setMaxLines(2);
+        alerts.addView(notificationTitleView);
+        alerts.addView(notificationBodyView);
+        TextView notificationAccess = text("ENABLE NOTIFICATION ACCESS", 9, blue, true);
+        notificationAccess.setPadding(0, dp(6), 0, 0);
+        notificationAccess.setOnClickListener(v -> openNotificationAccess());
+        alerts.addView(notificationAccess);
+        left.addView(alerts, new LinearLayout.LayoutParams(-1, dp(82)));
         View spacer = new View(this);
         left.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1));
         left.addView(text("DASHBOARD READY", 10, blue, true));
@@ -310,6 +326,7 @@ public class MainActivity extends Activity {
     private final Runnable musicRefresher = new Runnable() {
         @Override public void run() {
             refreshMusic();
+            refreshNotifications();
             if (!isFinishing()) handler.postDelayed(this, MUSIC_REFRESH_MS);
         }
     };
@@ -386,6 +403,13 @@ public class MainActivity extends Activity {
                 trackArtistView.setText("Tap CONNECT MUSIC below");
             }
         }
+    }
+
+    private void refreshNotifications() {
+        if (notificationTitleView == null || notificationBodyView == null) return;
+        String[] latest = MediaAccessService.getLatestNotification();
+        notificationTitleView.setText(latest[0]);
+        notificationBodyView.setText(latest[1]);
     }
 
     private void sendMediaCommand(int command) {
