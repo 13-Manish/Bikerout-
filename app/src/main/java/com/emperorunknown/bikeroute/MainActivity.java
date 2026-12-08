@@ -304,6 +304,7 @@ public class MainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(12), dp(9), dp(12), dp(8));
         root.setBackgroundColor(background);
+        root.setClipToPadding(false);
 
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -337,7 +338,8 @@ public class MainActivity extends Activity {
                     LinearLayout tile = new LinearLayout(this);
                     tile.setOrientation(LinearLayout.VERTICAL);
                     tile.setGravity(Gravity.CENTER);
-                    tile.setBackgroundColor(Color.rgb(28, 39, 52));
+                    tile.setBackground(cardBackground(Color.rgb(28, 39, 52), 18));
+                    tile.setElevation(dp(3));
                     tile.addView(text(app[0], 31, blue, true));
                     TextView name = text(app[1], 11, Color.WHITE, true);
                     name.setGravity(Gravity.CENTER);
@@ -391,7 +393,7 @@ public class MainActivity extends Activity {
             LinearLayout alerts = new LinearLayout(this);
             alerts.setOrientation(LinearLayout.VERTICAL);
             alerts.setPadding(dp(10), dp(8), dp(10), dp(8));
-            alerts.setBackgroundColor(Color.rgb(17, 24, 33));
+            alerts.setBackground(cardBackground(Color.rgb(17, 24, 33), 16));
             phoneLinkStatusView = text("Checking paired iQOO phone…", 10, blue, true);
             alerts.addView(phoneLinkStatusView);
             notificationTitleView = text("No notifications yet", 13, Color.WHITE, true);
@@ -621,7 +623,8 @@ public class MainActivity extends Activity {
         LinearLayout music = new LinearLayout(this);
         music.setOrientation(LinearLayout.VERTICAL);
         music.setPadding(dp(10), dp(9), dp(10), dp(9));
-        music.setBackgroundColor(Color.rgb(12, 39, 57));
+        music.setBackground(cardBackground(Color.rgb(12, 39, 57), 18));
+        music.setElevation(dp(3));
         music.addView(text("NOW PLAYING", 10, blue, true));
         LinearLayout trackRow = new LinearLayout(this);
         trackRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -859,7 +862,7 @@ public class MainActivity extends Activity {
     }
 
     private View rideStatsPanel() {
-        LinearLayout p = new LinearLayout(this); p.setOrientation(LinearLayout.VERTICAL); p.setPadding(dp(9), dp(7), dp(9), dp(6)); p.setBackgroundColor(Color.rgb(17,29,41));
+        LinearLayout p = new LinearLayout(this); p.setOrientation(LinearLayout.VERTICAL); p.setPadding(dp(9), dp(7), dp(9), dp(6)); p.setBackground(cardBackground(Color.rgb(17,29,41), 16));
         LinearLayout heading = new LinearLayout(this);
         heading.setGravity(Gravity.CENTER_VERTICAL);
         heading.addView(text("RIDE INFORMATION",10,blue,true), new LinearLayout.LayoutParams(0,-2,1));
@@ -911,7 +914,8 @@ public class MainActivity extends Activity {
         LinearLayout speedPanel = new LinearLayout(this);
         speedPanel.setOrientation(LinearLayout.VERTICAL);
         speedPanel.setGravity(Gravity.CENTER);
-        speedPanel.setBackgroundColor(Color.rgb(12, 39, 57));
+        speedPanel.setBackground(cardBackground(Color.rgb(12, 39, 57), 18));
+        speedPanel.setElevation(dp(3));
         speedPanel.addView(text("GPS SPEED  •  KM/H", 10, blue, true));
         speedView = text("--", 48, Color.WHITE, true);
         speedPanel.addView(speedView);
@@ -922,8 +926,17 @@ public class MainActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(16), dp(14), dp(16), dp(14));
-        box.setBackgroundColor(panel);
+        box.setBackground(cardBackground(panel, 20));
+        box.setElevation(dp(4));
         return box;
+    }
+
+    private android.graphics.drawable.GradientDrawable cardBackground(int color, int radiusDp) {
+        android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
+        shape.setColor(color);
+        shape.setCornerRadius(dp(radiusDp));
+        shape.setStroke(dp(1), Color.argb(35, 150, 190, 220));
+        return shape;
     }
 
     private TextView text(String value, int size, int color, boolean bold) {
