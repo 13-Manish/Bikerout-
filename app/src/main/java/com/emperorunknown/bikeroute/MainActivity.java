@@ -4,6 +4,11 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.Manifest;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
@@ -27,6 +32,22 @@ public class MainActivity extends Activity {
     private TextView clockView;
     private TextView dateView;
     private boolean navigationOnly = false;
+    private TextView speedView;
+    private LocationManager locationManager;
+    private static final int LOCATION_REQUEST = 41;
+    private final LocationListener gpsListener = new LocationListener() {
+        @Override public void onLocationChanged(Location location) {
+            if (speedView != null && location.hasSpeed()) {
+                int kmh = Math.round(location.getSpeed() * 3.6f);
+                speedView.setText(String.valueOf(kmh));
+            }
+        }
+        @Override public void onStatusChanged(String provider, int status, Bundle extras) { }
+        @Override public void onProviderEnabled(String provider) { }
+        @Override public void onProviderDisabled(String provider) {
+            if (speedView != null) speedView.setText("--");
+        }
+    };
 
     private final Runnable clockUpdater = new Runnable() {
         @Override public void run() {
@@ -47,6 +68,34 @@ public class MainActivity extends Activity {
                 View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                         | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         showDashboard();
+        locationManager = (LocationManager) getSystemService(LOCATION_SERVICE);
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, LOCATION_REQUEST);
+        }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        startGps();
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == LOCATION_REQUEST && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) startGps();
+        else if (requestCode == LOCATION_REQUEST && speedView != null) speedView.setText("GPS OFF");
+    }
+
+    private void startGps() {
+        if (locationManager == null) return;
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return;
+        try {
+            locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, gpsListener);
+        } catch (SecurityException ignored) { }
+    }
+
+    @Override protected void onPause() {
+        if (locationManager != null) locationManager.removeUpdates(gpsListener);
+        super.onPause();
     }
 
     @Override protected void onDestroy() {
@@ -163,7 +212,7 @@ public class MainActivity extends Activity {
         parent.addView(clock, new LinearLayout.LayoutParams(-2, -2));
     }
 
-    private TextView mapPlaceholder() {
+    private View speedometerView() {\n        LinearLayout speedPanel = new LinearLayout(this);\n        speedPanel.setOrientation(LinearLayout.VERTICAL);\n        speedPanel.setGravity(Gravity.CENTER);\n        speedPanel.setBackgroundColor(Color.rgb(12, 39, 57));\n        speedPanel.addView(text("GPS SPEED  •  KM/H", 10, blue, true));\n        speedView = text("--",  fortyEight(), Color.WHITE, true);\n        speedPanel.addView(speedView);\n        return speedPanel;\n    }\n\n    private int fortyEight() { return 48; }\n\n    private TextView mapPlaceholder() {
         TextView map = text("⌖\n\nYour route will appear here\n\nOpen Maps to start navigation", 15, muted, true);
         map.setGravity(Gravity.CENTER);
         map.setBackgroundColor(Color.rgb(16, 24, 34));
