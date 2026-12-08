@@ -54,6 +54,11 @@ public class MainActivity extends Activity {
     private TextView trackArtistView;
     private TextView notificationTitleView;
     private TextView notificationBodyView;
+    private TextView tripDistanceView, tripTimeView, tripAverageView, tripMaxView;
+    private Location previousTripLocation;
+    private double tripDistanceMeters = 0;
+    private float tripMaxSpeedKmh = 0;
+    private long tripStartMillis = 0;
     private MediaController activeMediaController;
     private static final int MUSIC_REFRESH_MS = 3000;
     private boolean navigationOnly = false;
@@ -68,6 +73,7 @@ public class MainActivity extends Activity {
 
     private final LocationListener gpsListener = new LocationListener() {
         @Override public void onLocationChanged(Location location) {
+            updateRideStats(location);
             lastLocation = location;
             if (speedView != null) {
                 if (location.hasSpeed()) {
@@ -95,6 +101,7 @@ public class MainActivity extends Activity {
                 clockView.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(now));
                 dateView.setText(new SimpleDateFormat("EEE, dd MMM", Locale.getDefault()).format(now).toUpperCase(Locale.getDefault()));
                 handler.postDelayed(this, 1000);
+                refreshRideStats();
             }
         }
     };
@@ -126,6 +133,7 @@ public class MainActivity extends Activity {
             }
         });
 
+        loadRideStats();
         showDashboard();
         locationManager = (LocationManager) getSystemService(LOCATION_SERVICE);
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
@@ -340,6 +348,8 @@ public class MainActivity extends Activity {
             access.setOnClickListener(v -> openNotificationAccess());
             alerts.addView(access);
             left.addView(alerts, new LinearLayout.LayoutParams(-1, dp(76)));
+            addGap(left, 8);
+            left.addView(rideStatsPanel(), new LinearLayout.LayoutParams(-1, dp(102)));
             left.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
             left.addView(text("RIDE  •  CONNECT  •  EXPLORE", 9, blue, true));
 
@@ -532,6 +542,46 @@ public class MainActivity extends Activity {
         clock.addView(clockView);
         clock.addView(dateView);
         parent.addView(clock, new LinearLayout.LayoutParams(-2, -2));
+    }
+
+
+    private void loadRideStats() {
+        SharedPreferences p = getSharedPreferences("bikeroute_trip", MODE_PRIVATE);
+        tripDistanceMeters = p.getFloat("distance_m", 0f);
+        tripMaxSpeedKmh = p.getFloat("max_speed", 0f);
+        tripStartMillis = p.getLong("start_ms", 0L);
+        if (tripStartMillis == 0L) tripStartMillis = System.currentTimeMillis();
+    }
+    private void updateRideStats(Location location) {
+        if (location == null) return;
+        float speed = location.hasSpeed() ? location.getSpeed() * 3.6f : 0f;
+        if (speed > tripMaxSpeedKmh && speed < 250f) tripMaxSpeedKmh = speed;
+        if (previousTripLocation != null) {
+            float segment = previousTripLocation.distanceTo(location);
+            long delta = location.getTime() - previousTripLocation.getTime();
+            if (location.getAccuracy() <= 50f && segment >= 0f && segment < 1000f && delta > 0 && delta < 120000L && segment / (delta / 1000f) * 3.6f <= 220f) tripDistanceMeters += segment;
+        }
+        if (location.getAccuracy() <= 50f) previousTripLocation = location;
+        getSharedPreferences("bikeroute_trip", MODE_PRIVATE).edit().putFloat("distance_m", (float) tripDistanceMeters).putFloat("max_speed", tripMaxSpeedKmh).putLong("start_ms", tripStartMillis).apply();
+        refreshRideStats();
+    }
+    private View rideStatsPanel() {
+        LinearLayout p = new LinearLayout(this); p.setOrientation(LinearLayout.VERTICAL); p.setPadding(dp(9), dp(7), dp(9), dp(6)); p.setBackgroundColor(Color.rgb(17,29,41));
+        p.addView(text("RIDE INFORMATION",10,blue,true));
+        LinearLayout a = new LinearLayout(this); a.setGravity(Gravity.CENTER_VERTICAL);
+        tripDistanceView = text("0.0 km",14,Color.WHITE,true); tripTimeView = text("00:00",14,Color.WHITE,true);
+        a.addView(tripDistanceView,new LinearLayout.LayoutParams(0,-2,1)); a.addView(tripTimeView,new LinearLayout.LayoutParams(0,-2,1)); p.addView(a);
+        LinearLayout b = new LinearLayout(this); b.setGravity(Gravity.CENTER_VERTICAL);
+        tripAverageView = text("AVG --",11,muted,true); tripMaxView = text("MAX --",11,muted,true);
+        b.addView(tripAverageView,new LinearLayout.LayoutParams(0,-2,1)); b.addView(tripMaxView,new LinearLayout.LayoutParams(0,-2,1)); p.addView(b); refreshRideStats(); return p;
+    }
+    private void refreshRideStats() {
+        if (tripDistanceView == null) return;
+        long elapsed = Math.max(0L,(System.currentTimeMillis()-tripStartMillis)/1000L); long h=elapsed/3600L, m=(elapsed%3600L)/60L, sec=elapsed%60L;
+        String duration = h>0 ? String.format(Locale.getDefault(),"%d:%02d:%02d",h,m,sec) : String.format(Locale.getDefault(),"%02d:%02d",m,sec);
+        double km=tripDistanceMeters/1000.0, avg=elapsed>0 ? km/(elapsed/3600.0) : 0.0;
+        tripDistanceView.setText(String.format(Locale.getDefault(),"%.1f km",km)); tripTimeView.setText(duration);
+        tripAverageView.setText(String.format(Locale.getDefault(),"AVG %.1f",avg)); tripMaxView.setText(String.format(Locale.getDefault(),"MAX %.0f",tripMaxSpeedKmh));
     }
 
     private View speedometerView() {
