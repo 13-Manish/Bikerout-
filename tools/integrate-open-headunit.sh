@@ -97,6 +97,14 @@ needle = '    implementation("org.bouncycastle:bcprov-jdk18on:1.79")'
 if needle not in s:
     raise SystemExit("Could not find Open Headunit dependency insertion point")
 s = s.replace(needle, '    implementation("org.maplibre.gl:android-sdk:11.11.0")\n' + needle)
+# MapLibre 11.x requires API 21. Android 8.1 on the J7 Prime is API 27,
+# so raising the receiver's minimum to 21 retains the target device.
+import re
+s, count = re.subn(r'minSdk\\s*=\\s*16', 'minSdk = 21', s, count=1)
+if count == 0:
+    s, count = re.subn(r'minSdkVersion\\s*\\(?\\s*16\\)?', 'minSdkVersion(21)', s, count=1)
+if count == 0 and 'minSdk = 21' not in s and 'minSdkVersion(21)' not in s:
+    raise SystemExit("Could not locate receiver minSdk 16 declaration")
 open(p, "w", encoding="utf-8").write(s)
 PY
 
