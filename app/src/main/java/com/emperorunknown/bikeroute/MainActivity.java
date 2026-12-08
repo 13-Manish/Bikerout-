@@ -83,6 +83,7 @@ public class MainActivity extends Activity {
     private MapView mapView;
     private MapLibreMap map;
     private NavigationService.Route activeRoute;
+    private int activeManeuverIndex = 0;
     private TextView navigationStatusView;
     private boolean routeRequestPending = false;
     private String activeDestinationQuery;
@@ -96,6 +97,7 @@ public class MainActivity extends Activity {
             updateRideStats(location);
             lastLocation = location;
             maybeReroute(location);
+            updateNavigationInstruction(location);
             boolean usableSpeed = location.hasSpeed()
                     && (!location.hasAccuracy() || location.getAccuracy() <= 50f)
                     && !Float.isNaN(location.getSpeed()) && !Float.isInfinite(location.getSpeed())
@@ -493,6 +495,7 @@ public class MainActivity extends Activity {
                         getSharedPreferences("bikeroute", MODE_PRIVATE).edit()
                                 .putString("last_destination", destination).apply();
                         activeRoute = route;
+                        activeManeuverIndex = 0;
                         if (map != null) {
                             Style style = map.getStyle();
                             if (style != null) drawRoute(style, route);
@@ -514,6 +517,23 @@ public class MainActivity extends Activity {
                 });
     }
 
+
+    private void updateNavigationInstruction(Location location) {
+        if (activeRoute == null || location == null || activeRoute.maneuvers == null
+                || activeRoute.maneuvers.isEmpty()) return;
+        float[] distance = new float[1];
+        while (activeManeuverIndex < activeRoute.maneuvers.size() - 1) {
+            NavigationService.Maneuver current = activeRoute.maneuvers.get(activeManeuverIndex);
+            Location.distanceBetween(location.getLatitude(), location.getLongitude(),
+                    current.location.getLatitude(), current.location.getLongitude(), distance);
+            if (distance[0] <= 35f) activeManeuverIndex++;
+            else break;
+        }
+        NavigationService.Maneuver next = activeRoute.maneuvers.get(activeManeuverIndex);
+        if (navigationStatusView != null) {
+            navigationStatusView.setText("NEXT  •  " + next.instruction);
+        }
+    }
 
     private void maybeReroute(Location location) {
         if (activeRoute == null || activeDestinationQuery == null || routeRequestPending
