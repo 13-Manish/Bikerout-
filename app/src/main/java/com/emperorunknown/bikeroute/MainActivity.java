@@ -61,7 +61,8 @@ public class MainActivity extends Activity {
     private Location previousTripLocation;
     private double tripDistanceMeters = 0;
     private float tripMaxSpeedKmh = 0;
-    private long tripStartMillis = 0;
+    private long tripDurationMillis = 0;
+    private long previousTripLocationTime = 0;
     private MediaController activeMediaController;
     private static final int MUSIC_REFRESH_MS = 3000;
     private boolean navigationOnly = false;
@@ -574,22 +575,40 @@ public class MainActivity extends Activity {
         SharedPreferences p = getSharedPreferences("bikeroute_trip", MODE_PRIVATE);
         tripDistanceMeters = p.getFloat("distance_m", 0f);
         tripMaxSpeedKmh = p.getFloat("max_speed", 0f);
-        tripStartMillis = p.getLong("start_ms", 0L);
-        if (tripStartMillis == 0L) tripStartMillis = System.currentTimeMillis();
+        tripDurationMillis = p.getLong("duration_ms", 0L);
     }
+
     private void updateRideStats(Location location) {
-        if (location == null) return;
-        float speed = location.hasSpeed() ? location.getSpeed() * 3.6f : 0f;
-        if (speed > tripMaxSpeedKmh && speed < 250f) tripMaxSpeedKmh = speed;
-        if (previousTripLocation != null) {
-            float segment = previousTripLocation.distanceTo(location);
-            long delta = location.getTime() - previousTripLocation.getTime();
-            if (location.getAccuracy() <= 50f && segment >= 0f && segment < 1000f && delta > 0 && delta < 120000L && segment / (delta / 1000f) * 3.6f <= 220f) tripDistanceMeters += segment;
+        if (location == null || location.getAccuracy() > 50f) return;
+        float speedKmh = location.hasSpeed() ? location.getSpeed() * 3.6f : 0f;
+        if (speedKmh >= 0f && speedKmh < 250f && speedKmh > tripMaxSpeedKmh) {
+            tripMaxSpeedKmh = speedKmh;
         }
-        if (location.getAccuracy() <= 50f) previousTripLocation = location;
-        getSharedPreferences("bikeroute_trip", MODE_PRIVATE).edit().putFloat("distance_m", (float) tripDistanceMeters).putFloat("max_speed", tripMaxSpeedKmh).putLong("start_ms", tripStartMillis).apply();
+        if (previousTripLocation != null) {
+            float segmentMeters = previousTripLocation.distanceTo(location);
+            long deltaMillis = location.getTime() - previousTripLocationTime;
+            if (segmentMeters >= 0f && segmentMeters < 1000f
+                    && deltaMillis > 0L && deltaMillis <= 15000L) {
+                float segmentSpeedKmh = (segmentMeters / (deltaMillis / 1000f)) * 3.6f;
+                if (segmentSpeedKmh <= 220f) {
+                    tripDistanceMeters += segmentMeters;
+                    // Count only time actually spent moving, not time parked with the dashboard open.
+                    if (Math.max(speedKmh, segmentSpeedKmh) >= 3f) {
+                        tripDurationMillis += deltaMillis;
+                    }
+                }
+            }
+        }
+        previousTripLocation = new Location(location);
+        previousTripLocationTime = location.getTime();
+        getSharedPreferences("bikeroute_trip", MODE_PRIVATE).edit()
+                .putFloat("distance_m", (float) tripDistanceMeters)
+                .putFloat("max_speed", tripMaxSpeedKmh)
+                .putLong("duration_ms", tripDurationMillis)
+                .apply();
         refreshRideStats();
     }
+
     private View rideStatsPanel() {
         LinearLayout p = new LinearLayout(this); p.setOrientation(LinearLayout.VERTICAL); p.setPadding(dp(9), dp(7), dp(9), dp(6)); p.setBackgroundColor(Color.rgb(17,29,41));
         p.addView(text("RIDE INFORMATION",10,blue,true));
@@ -602,11 +621,17 @@ public class MainActivity extends Activity {
     }
     private void refreshRideStats() {
         if (tripDistanceView == null) return;
-        long elapsed = Math.max(0L,(System.currentTimeMillis()-tripStartMillis)/1000L); long h=elapsed/3600L, m=(elapsed%3600L)/60L, sec=elapsed%60L;
-        String duration = h>0 ? String.format(Locale.getDefault(),"%d:%02d:%02d",h,m,sec) : String.format(Locale.getDefault(),"%02d:%02d",m,sec);
-        double km=tripDistanceMeters/1000.0, avg=elapsed>0 ? km/(elapsed/3600.0) : 0.0;
-        tripDistanceView.setText(String.format(Locale.getDefault(),"%.1f km",km)); tripTimeView.setText(duration);
-        tripAverageView.setText(String.format(Locale.getDefault(),"AVG %.1f",avg)); tripMaxView.setText(String.format(Locale.getDefault(),"MAX %.0f",tripMaxSpeedKmh));
+        long elapsed = Math.max(0L, tripDurationMillis / 1000L);
+        long h = elapsed / 3600L, m = (elapsed % 3600L) / 60L, sec = elapsed % 60L;
+        String duration = h > 0
+                ? String.format(Locale.getDefault(), "%d:%02d:%02d", h, m, sec)
+                : String.format(Locale.getDefault(), "%02d:%02d", m, sec);
+        double km = tripDistanceMeters / 1000.0;
+        double average = elapsed > 0 ? km / (elapsed / 3600.0) : 0.0;
+        tripDistanceView.setText(String.format(Locale.getDefault(), "%.1f km", km));
+        tripTimeView.setText(duration);
+        tripAverageView.setText(String.format(Locale.getDefault(), "AVG %.1f", average));
+        tripMaxView.setText(String.format(Locale.getDefault(), "MAX %.0f", tripMaxSpeedKmh));
     }
 
     private View speedometerView() {
