@@ -57,6 +57,7 @@ public class MainActivity extends Activity {
     private MediaController activeMediaController;
     private static final int MUSIC_REFRESH_MS = 3000;
     private boolean navigationOnly = false;
+    private int screenMode = 0; // 0 split dashboard, 1 full navigation, 2 app launcher
     private int rotationMode = 0;
     private LocationManager locationManager;
     private MapView mapView;
@@ -242,86 +243,158 @@ public class MainActivity extends Activity {
 
     private View buildDashboard() {
         LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.HORIZONTAL);
-        root.setPadding(dp(16), dp(12), dp(16), dp(12));
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(12), dp(9), dp(12), dp(8));
         root.setBackgroundColor(background);
-
-        if (navigationOnly) {
-            LinearLayout navPanel = panelColumn();
-            LinearLayout toolbar = new LinearLayout(this);
-            toolbar.setGravity(Gravity.CENTER_VERTICAL);
-            toolbar.addView(text("BIKEROUTE", 19, Color.WHITE, true), new LinearLayout.LayoutParams(0, -2, 1));
-            addClock(toolbar);
-            toolbar.addView(iconButton("↻", "Change screen rotation", v -> cycleRotation()), new LinearLayout.LayoutParams(dp(54), dp(54)));
-            toolbar.addView(iconButton("◎", "Recenter map on GPS", v -> recenterMap()), new LinearLayout.LayoutParams(dp(54), dp(54)));
-            toolbar.addView(iconButton("▤", "Split screen", v -> setNavigationOnly(false)), new LinearLayout.LayoutParams(dp(58), dp(54)));
-            navPanel.addView(toolbar);
-            addGap(navPanel, 10);
-            navPanel.addView(mapContainer(), new LinearLayout.LayoutParams(-1, 0, 1));
-            root.addView(navPanel, new LinearLayout.LayoutParams(-1, -1));
-            return root;
-        }
-
-        LinearLayout left = panelColumn();
-        LinearLayout right = panelColumn();
 
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.addView(text("BIKEROUTE", 20, Color.WHITE, true), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView brand = text("BIKEROUTE", 19, Color.WHITE, true);
+        header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
         addClock(header);
-        header.addView(iconButton("↻", "Change screen rotation", v -> cycleRotation()), new LinearLayout.LayoutParams(dp(54), dp(50)));
-        left.addView(header);
-        left.addView(speedometerView(), new LinearLayout.LayoutParams(-1, dp(105)));
-        addGap(left, 10);
-        left.addView(text("RIDE  •  CONNECT  •  EXPLORE", 10, blue, true));
-        addGap(left, 20);
-        left.addView(musicPanel(), new LinearLayout.LayoutParams(-1, dp(190)));
-        addGap(left, 18);
-        left.addView(text("PHONE & NOTIFICATIONS", 11, muted, true));
-        addGap(left, 5);
-        LinearLayout alerts = new LinearLayout(this);
-        alerts.setOrientation(LinearLayout.VERTICAL);
-        alerts.setPadding(dp(10), dp(8), dp(10), dp(8));
-        alerts.setBackgroundColor(Color.rgb(17, 24, 33));
-        notificationTitleView = text("No notifications yet", 13, Color.WHITE, true);
-        notificationBodyView = text("Phone alerts will appear here", 11, muted, false);
-        notificationTitleView.setMaxLines(1);
-        notificationBodyView.setMaxLines(2);
-        alerts.addView(notificationTitleView);
-        alerts.addView(notificationBodyView);
-        TextView notificationAccess = text("ENABLE NOTIFICATION ACCESS", 9, blue, true);
-        notificationAccess.setPadding(0, dp(6), 0, 0);
-        notificationAccess.setOnClickListener(v -> openNotificationAccess());
-        alerts.addView(notificationAccess);
-        left.addView(alerts, new LinearLayout.LayoutParams(-1, dp(82)));
-        View spacer = new View(this);
-        left.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1));
-        left.addView(text("DASHBOARD READY", 10, blue, true));
+        header.addView(iconButton("↻", "Change screen rotation", v -> cycleRotation()),
+                new LinearLayout.LayoutParams(dp(48), dp(44)));
+        root.addView(header, new LinearLayout.LayoutParams(-1, dp(46)));
 
-        LinearLayout navToolbar = new LinearLayout(this);
-        navToolbar.setGravity(Gravity.CENTER_VERTICAL);
-        navToolbar.addView(text("LIVE MAP", 18, Color.WHITE, true), new LinearLayout.LayoutParams(0, -2, 1));
-        navToolbar.addView(iconButton("◎", "Recenter map on GPS", v -> recenterMap()), new LinearLayout.LayoutParams(dp(54), dp(48)));
-        navToolbar.addView(iconButton("⛶", "Navigation only", v -> setNavigationOnly(true)), new LinearLayout.LayoutParams(dp(58), dp(48)));
-        right.addView(navToolbar);
-        addGap(right, 8);
-        right.addView(mapContainer(), new LinearLayout.LayoutParams(-1, 0, 1));
-        addGap(right, 10);
+        if (screenMode == 2) {
+            root.addView(text("YOUR RIDE APPS", 10, blue, true));
+            LinearLayout grid = new LinearLayout(this);
+            grid.setOrientation(LinearLayout.VERTICAL);
+            grid.setGravity(Gravity.CENTER);
+            String[][] apps = {
+                {"◉", "Maps", "com.google.android.apps.maps"},
+                {"✉", "Messages", "com.google.android.apps.messaging"},
+                {"▤", "News", "com.google.android.apps.magazines"},
+                {"☎", "Phone", "com.google.android.dialer"},
+                {"⚙", "Settings", "com.android.settings"},
+                {"☀", "Weather", "com.google.android.googlequicksearchbox"},
+                {"●", "WhatsApp", "com.whatsapp"},
+                {"♫", "Music", "com.google.android.music"}
+            };
+            for (int row = 0; row < 2; row++) {
+                LinearLayout line = new LinearLayout(this);
+                line.setGravity(Gravity.CENTER);
+                for (int col = 0; col < 4; col++) {
+                    String[] app = apps[row * 4 + col];
+                    LinearLayout tile = new LinearLayout(this);
+                    tile.setOrientation(LinearLayout.VERTICAL);
+                    tile.setGravity(Gravity.CENTER);
+                    tile.setBackgroundColor(Color.rgb(28, 39, 52));
+                    tile.addView(text(app[0], 31, blue, true));
+                    TextView name = text(app[1], 11, Color.WHITE, true);
+                    name.setGravity(Gravity.CENTER);
+                    tile.addView(name);
+                    tile.setOnClickListener(v -> launchPackage(app[2], app[1]));
+                    LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(0, dp(112), 1);
+                    tileLp.setMargins(dp(6), dp(7), dp(6), dp(7));
+                    line.addView(tile, tileLp);
+                }
+                grid.addView(line, new LinearLayout.LayoutParams(-1, dp(126)));
+            }
+            root.addView(grid, new LinearLayout.LayoutParams(-1, 0, 1));
+        } else if (screenMode == 1) {
+            LinearLayout search = new LinearLayout(this);
+            search.setGravity(Gravity.CENTER_VERTICAL);
+            search.setPadding(dp(12), 0, dp(12), 0);
+            search.setBackgroundColor(Color.rgb(31, 43, 56));
+            TextView searchText = text("⌕   Search destination", 15, Color.WHITE, false);
+            search.addView(searchText, new LinearLayout.LayoutParams(0, dp(46), 1));
+            TextView searchGo = text("GO", 12, blue, true);
+            search.addView(searchGo);
+            search.setOnClickListener(v -> openMapSearch());
+            LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(-1, dp(46));
+            searchLp.setMargins(0, dp(5), 0, dp(7));
+            root.addView(search, searchLp);
+            FrameLayout mapFrame = new FrameLayout(this);
+            mapFrame.addView(mapContainer(), new FrameLayout.LayoutParams(-1, -1));
+            TextView speedOverlay = text("GPS  " + (lastLocation == null ? "--" :
+                    Math.round(lastLocation.getSpeed() * 3.6f)) + " km/h", 15, Color.WHITE, true);
+            speedOverlay.setBackgroundColor(Color.argb(210, 10, 20, 30));
+            speedOverlay.setPadding(dp(12), dp(8), dp(12), dp(8));
+            FrameLayout.LayoutParams speedLp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT);
+            speedLp.setMargins(dp(12), dp(12), 0, 0);
+            mapFrame.addView(speedOverlay, speedLp);
+            root.addView(mapFrame, new LinearLayout.LayoutParams(-1, 0, 1));
+        } else {
+            LinearLayout body = new LinearLayout(this);
+            body.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout left = panelColumn();
+            LinearLayout right = panelColumn();
+            left.addView(speedometerView(), new LinearLayout.LayoutParams(-1, dp(100)));
+            addGap(left, 9);
+            left.addView(musicPanel(), new LinearLayout.LayoutParams(-1, dp(190)));
+            addGap(left, 8);
+            left.addView(text("PHONE NOTIFICATIONS", 10, muted, true));
+            LinearLayout alerts = new LinearLayout(this);
+            alerts.setOrientation(LinearLayout.VERTICAL);
+            alerts.setPadding(dp(10), dp(8), dp(10), dp(8));
+            alerts.setBackgroundColor(Color.rgb(17, 24, 33));
+            notificationTitleView = text("No notifications yet", 13, Color.WHITE, true);
+            notificationBodyView = text("Phone alerts will appear here", 11, muted, false);
+            notificationTitleView.setMaxLines(1);
+            notificationBodyView.setMaxLines(2);
+            alerts.addView(notificationTitleView);
+            alerts.addView(notificationBodyView);
+            TextView access = text("ENABLE ACCESS", 9, blue, true);
+            access.setPadding(0, dp(5), 0, 0);
+            access.setOnClickListener(v -> openNotificationAccess());
+            alerts.addView(access);
+            left.addView(alerts, new LinearLayout.LayoutParams(-1, dp(76)));
+            left.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
+            left.addView(text("RIDE  •  CONNECT  •  EXPLORE", 9, blue, true));
 
-        LinearLayout actions = new LinearLayout(this);
-        actions.setGravity(Gravity.CENTER);
-        actions.addView(iconButton("⌖", "Map view", v -> recenterMap()), weightedButton());
-        actions.addView(iconButton("☎", "Phone dialer", v -> openPhone()), weightedButton());
-        actions.addView(iconButton("▦", "Apps", v -> openApps()), weightedButton());
-        right.addView(actions);
+            LinearLayout mapHeader = new LinearLayout(this);
+            mapHeader.setGravity(Gravity.CENTER_VERTICAL);
+            mapHeader.addView(text("LIVE NAVIGATION", 16, Color.WHITE, true),
+                    new LinearLayout.LayoutParams(0, -2, 1));
+            mapHeader.addView(iconButton("◎", "Recenter map", v -> recenterMap()),
+                    new LinearLayout.LayoutParams(dp(48), dp(42)));
+            right.addView(mapHeader);
+            addGap(right, 6);
+            right.addView(mapContainer(), new LinearLayout.LayoutParams(-1, 0, 1));
+            LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(0, -1, 0.88f);
+            leftLp.setMargins(0, 0, dp(9), 0);
+            body.addView(left, leftLp);
+            body.addView(right, new LinearLayout.LayoutParams(0, -1, 1.12f));
+            root.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
+        }
 
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 0.9f);
-        lp.setMargins(0, 0, dp(10), 0);
-        root.addView(left, lp);
-        root.addView(right, new LinearLayout.LayoutParams(0, -1, 1.1f));
+        LinearLayout dock = new LinearLayout(this);
+        dock.setGravity(Gravity.CENTER);
+        dock.setPadding(dp(5), dp(4), dp(5), dp(2));
+        dock.setBackgroundColor(Color.rgb(12, 18, 26));
+        dock.addView(iconButton("⌂", "App launcher", v -> { screenMode = 2; showDashboard(); }),
+                new LinearLayout.LayoutParams(0, dp(44), 1));
+        dock.addView(iconButton("▣", "Split dashboard", v -> { screenMode = 0; showDashboard(); }),
+                new LinearLayout.LayoutParams(0, dp(44), 1));
+        dock.addView(iconButton("➤", "Full navigation", v -> { screenMode = 1; showDashboard(); }),
+                new LinearLayout.LayoutParams(0, dp(44), 1));
+        dock.addView(iconButton("◎", "Recenter map", v -> recenterMap()),
+                new LinearLayout.LayoutParams(0, dp(44), 1));
+        root.addView(dock, new LinearLayout.LayoutParams(-1, dp(48)));
         return root;
     }
 
+    private void launchPackage(String packageName, String label) {
+        try {
+            Intent launch = getPackageManager().getLaunchIntentForPackage(packageName);
+            if (launch != null) startActivity(launch);
+            else if ("Phone".equals(label)) openPhone();
+            else if ("Settings".equals(label)) startActivity(new Intent(Settings.ACTION_SETTINGS));
+            else Toast.makeText(this, label + " is not installed", Toast.LENGTH_SHORT).show();
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, label + " is unavailable", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void openMapSearch() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q="));
+            startActivity(intent);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "No map search app is available", Toast.LENGTH_SHORT).show();
+        }
+    }
 
     private final Runnable musicRefresher = new Runnable() {
         @Override public void run() {
