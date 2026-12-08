@@ -49,6 +49,7 @@ import org.maplibre.geojson.Point;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.List;
 
 public class MainActivity extends Activity {
     private static final String MAP_STYLE = "https://tiles.openfreemap.org/styles/liberty";
