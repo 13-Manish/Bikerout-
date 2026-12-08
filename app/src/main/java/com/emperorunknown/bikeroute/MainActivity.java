@@ -730,21 +730,28 @@ public class MainActivity extends Activity {
     }
 
     private void updateRideStats(Location location) {
-        if (location == null || location.getAccuracy() > 50f) return;
+        // Loose fixes create artificial distance while parked; only use reasonably accurate GPS.
+        if (location == null || !location.hasAccuracy() || location.getAccuracy() > 30f) return;
         float speedKmh = location.hasSpeed() ? location.getSpeed() * 3.6f : 0f;
-        if (speedKmh >= 0f && speedKmh < 250f && speedKmh > tripMaxSpeedKmh) {
+        boolean validSpeed = location.hasSpeed() && !Float.isNaN(speedKmh)
+                && !Float.isInfinite(speedKmh) && speedKmh >= 3f && speedKmh <= 220f;
+        if (android.os.Build.VERSION.SDK_INT >= 26 && location.hasSpeedAccuracy()
+                && location.getSpeedAccuracyMetersPerSecond() > 5f) {
+            validSpeed = false;
+        }
+        if (validSpeed && speedKmh > tripMaxSpeedKmh) {
             tripMaxSpeedKmh = speedKmh;
         }
         if (previousTripLocation != null) {
             float segmentMeters = previousTripLocation.distanceTo(location);
             long deltaMillis = location.getTime() - previousTripLocationTime;
-            if (segmentMeters >= 0f && segmentMeters < 1000f
+            if (segmentMeters >= 2.5f && segmentMeters < 1000f
                     && deltaMillis > 0L && deltaMillis <= 15000L) {
                 float segmentSpeedKmh = (segmentMeters / (deltaMillis / 1000f)) * 3.6f;
-                if (segmentSpeedKmh <= 220f) {
+                if (segmentSpeedKmh >= 2f && segmentSpeedKmh <= 220f) {
                     tripDistanceMeters += segmentMeters;
                     // Count only time actually spent moving, not time parked with the dashboard open.
-                    if (Math.max(speedKmh, segmentSpeedKmh) >= 3f) {
+                    if (validSpeed || segmentSpeedKmh >= 3f) {
                         tripDurationMillis += deltaMillis;
                     }
                 }
