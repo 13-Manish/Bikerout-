@@ -83,6 +83,8 @@ public class MainActivity extends Activity {
     private NavigationService.Route activeRoute;
     private TextView navigationStatusView;
     private boolean routeRequestPending = false;
+    private String activeDestinationQuery;
+    private long lastRerouteAttemptMillis = 0L;
     private Location lastLocation;
     private boolean mapCameraInitialized = false;
     private static final int LOCATION_REQUEST = 41;
@@ -91,6 +93,7 @@ public class MainActivity extends Activity {
         @Override public void onLocationChanged(Location location) {
             updateRideStats(location);
             lastLocation = location;
+            maybeReroute(location);
             if (speedView != null) {
                 if (location.hasSpeed()) {
                     speedView.setText(String.valueOf(Math.round(location.getSpeed() * 3.6f)));
@@ -447,6 +450,8 @@ public class MainActivity extends Activity {
         }
         if (routeRequestPending) return;
         routeRequestPending = true;
+        activeDestinationQuery = destination;
+        lastRerouteAttemptMillis = System.currentTimeMillis();
         if (navigationStatusView != null) navigationStatusView.setText("Finding destination and calculating motorcycle route…");
         NavigationService.calculate(destination, lastLocation.getLatitude(), lastLocation.getLongitude(),
                 new NavigationService.Callback() {
@@ -472,6 +477,28 @@ public class MainActivity extends Activity {
                         Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
                     }
                 });
+    }
+
+
+    private void maybeReroute(Location location) {
+        if (activeRoute == null || activeDestinationQuery == null || routeRequestPending
+                || location == null || !location.hasAccuracy() || location.getAccuracy() > 30f
+                || activeRoute.points.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        if (now - lastRerouteAttemptMillis < 30000L) return;
+        float[] distance = new float[1];
+        float nearestMeters = Float.MAX_VALUE;
+        for (LatLng point : activeRoute.points) {
+            Location.distanceBetween(location.getLatitude(), location.getLongitude(),
+                    point.getLatitude(), point.getLongitude(), distance);
+            if (distance[0] < nearestMeters) nearestMeters = distance[0];
+            if (nearestMeters < 80f) return;
+        }
+        if (nearestMeters > 120f) {
+            lastRerouteAttemptMillis = now;
+            if (navigationStatusView != null) navigationStatusView.setText("Off route — recalculating motorcycle route…");
+            requestMotorcycleRoute(activeDestinationQuery);
+        }
     }
 
     private void drawRoute(Style style, NavigationService.Route route) {
